@@ -16,9 +16,10 @@ Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'�
 - [x] Témoins, chaleur, alertes au Chasseur
 - [x] Chasseur : vue de dessus, sélection, arrestation, caméras, contrôles de police
 - [x] Indices progressifs et repères sur les suspects
-- [x] Dénonciation du Boss toutes les 90 s (position 5 s + indice de look), indics qui signalent des zones
+- [x] Dénonciation du Boss toutes les 90 s (cercle de 16 m + signe distinctif), indics qui signalent des zones
 - [ ] Premières parties de test et réglage de l'équilibre (`shared/config.js`)
 - [x] Classement en direct, écran de fin avec titres rigolos
+- [x] Joueurs IA (Facile, Moyen, Fort) au comportement humain, qui remplissent la partie aléatoire
 - [ ] Déploiement sur un hébergeur Node
 
 ## Étape 2 (V1) — le chaos et le bluff

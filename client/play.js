@@ -71,7 +71,11 @@ export class Play {
         this.addFeed('Alerte : ' + m.label, 'alert'); break;
       }
       case 'denounce':
-        if (this.role === 'chasseur') { this.reveal = { aid: m.aid, until: this.t + CFG.DENOUNCE_REVEAL }; this.addFeed(m.text, 'clue'); this.flash(m.text, 'info'); }
+        if (this.role === 'chasseur') {
+          w.addRing(m.x, m.z, m.r, '#FF3B3B', 12, 0.28);
+          this.pops.push({ x: m.x, z: m.z - m.r, text: 'Dénoncé ici · ' + m.trait, until: this.t + 12, t0: this.t, bg: '#FF5A5F', big: true });
+          this.addFeed(m.text, 'clue'); this.flash(m.text, 'info');
+        }
         else this.flash(m.text, m.me ? 'bad' : 'info');
         break;
       case 'arrest': this.flash(m.text, 'bad'); this.addFeed(m.text); if (this.sel && this.sel.id === m.aid) this.sel = null; break;
@@ -161,7 +165,7 @@ export class Play {
         markerFn = (look, i) => i < this.city.people.length && sets.some((items) => items.every((it) => it.k === 'district' ? npcDistrictKey(this.city, this.city.people[i]) === it.key : traitKey(look, it.k) === it.key));
       }
       const H = S?.hunter;
-      const aids = new Set([...(H?.marks || []), ...(this.reveal && this.reveal.until > t ? [this.reveal.aid] : [])]);
+      const aids = new Set(H?.marks || []);
       for (const c of chars) if (aids.has(c.aid) && !c.hidden) highlight.push({ x: c.x, z: c.z });
       if (this.sel) { const c = this.selPos(); if (c) highlight.push(c); else this.sel = null; }
     } else if (this.contract && !this.dead.has(this.contract.target)) {
@@ -258,7 +262,6 @@ export class Play {
       for (const w of this.wit) { if (this.dead.has(w.id)) continue; const q = npcPos(this.city.people[w.id], t); if (Math.hypot(q.x - this.x, q.z - this.z) < 60) L.push({ x: q.x, y: 4.6, z: q.z, text: '!', bg: '#FFD23F' }); }
     } else {
       if (this.sel) { const c = this.selPos(); if (c) L.push({ x: c.x, y: 7, z: c.z, text: 'Sélection', bg: '#F4F1E8' }); }
-      if (this.reveal && this.reveal.until > t) { const r = this.remote.get(this.reveal.aid); if (r) L.push({ x: r.x, y: 9, z: r.z, text: 'DÉNONCÉ', bg: '#FF5A5F', big: true }); }
     }
     this.pops = this.pops.filter((p) => p.until > t);
     for (const p of this.pops) L.push({ x: p.x, y: 6 + (t - p.t0) * 1.2, z: p.z, text: p.text, bg: p.bg || (p.bad ? '#FF5A5F' : '#3DDC97'), big: p.big });

@@ -23,7 +23,7 @@
 - Délits et éliminations génèrent des alertes (voir 02, Témoins et alertes) : cercles sur la carte et lignes dans un fil d'alertes.
 - Un délit vu par une **caméra** donne la position exacte et marque le coupable en rouge pendant **5 s**.
 - Les signalements des indics apparaissent en jaune.
-- Toutes les 90 s, la **dénonciation du Boss** montre la position exacte du dernier du classement pendant 5 s, avec un indice sur son look. C'est la meilleure occasion d'arrestation.
+- Toutes les 90 s, la **dénonciation du Boss** montre un cercle de 16 m où se trouve le dernier du classement, avec un signe distinctif de son look. C'est la meilleure occasion d'arrestation, à condition de le reconnaître dans la foule.
 
 ## Gestion de la ville
 

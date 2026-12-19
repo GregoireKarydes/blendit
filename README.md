@@ -18,7 +18,8 @@ npm start
 Puis ouvrir <http://localhost:3000>, choisir un pseudo et **Créer une partie**. Partage le lien du salon (`?room=CODE`) avec tes amis sur le même réseau, ou déploie le serveur en ligne (voir plus bas).
 
 - Seul dans le salon, le bouton lance un **entraînement** de 5 min, sans Chasseur.
-- À partir de 2 joueurs, un **Chasseur** est désigné (il tourne à chaque partie), les autres sont **Voyous**.
+- À partir de 2 joueurs, un **Chasseur** est désigné (il tourne à chaque partie, en priorité parmi ceux qui le souhaitent), les autres sont **Voyous**.
+- **Partie aléatoire** sans personne en ligne : des **IA** (Facile, Moyen, Fort) rejoignent le salon une à une et jouent comme des humains. L'hôte peut aussi en ajouter dans n'importe quel salon.
 
 ### Contrôles
 
@@ -50,7 +51,7 @@ N'importe quel hébergeur Node qui accepte les WebSockets convient (Render, Fly.
 
 ```
 shared/   config.js (équilibrage), rng.js, city.js (ville, passants, feux, collisions, voitures)
-server/   index.js (HTTP + WebSocket), room.js (salons), game.js (règles de la partie)
+server/   index.js (HTTP + WebSocket), room.js (salons), game.js (règles de la partie), bots.js (joueurs IA)
 client/   index.html, style.css, main.js (écrans), render.js (rendu 3D), play.js (contrôles et HUD)
 docs/     specs/ (spécifications complètes), maquette/, captures/
 ```

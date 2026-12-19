@@ -14,6 +14,7 @@ export const CFG = {
   // Dénonciation du Boss
   DENOUNCE_EVERY: 90,
   DENOUNCE_REVEAL: 5,
+  DENOUNCE_RADIUS: 16,
 
   // Contrats
   CONTRACT_TIME: 180,
@@ -64,7 +65,7 @@ export const CFG = {
   ALERT_R0: 60, ALERT_R1: 35, ALERT_R3: 20,
 
   // Déplacements (m/s)
-  WALK: 3.4, RUN: 7,
+  WALK: 2.0, RUN: 6.5, // marcher au rythme des passants (1,2 à 2 m/s) est la meilleure couverture
   CAR_MAX: 21, CAR_ACC: 11, CAR_TURN: 2.4, CAR_COAST: 3,
 
   // Portées des actions (m)

@@ -38,12 +38,19 @@ function handle(m) {
 
 function renderLobby() {
   const L = lobby; $('l-code').textContent = L.code;
-  $('l-players').innerHTML = L.players.map((p) => `<div class="pl"><span class="dot"></span>${esc(p.name)}${p.host ? ' <span class="tag yellow">Hôte</span>' : ''}${p.id === L.you ? ' <span class="mut">(toi)</span>' : ''}</div>`).join('')
-    + Array.from({ length: Math.max(0, 4 - L.players.length) }, () => '<div class="pl empty">En attente…</div>').join('');
   const host = L.you === L.host;
+  const LV = { facile: 'Facile', moyen: 'Moyen', fort: 'Fort' }, PREF = { voyou: 'veut être Voyou', chasseur: 'veut être Chasseur' };
+  $('l-players').innerHTML = L.players.map((p) => p.bot
+    ? `<div class="pl bot"><span class="dot"></span>${esc(p.name)} <span class="tag ${p.bot === 'fort' ? 'red' : p.bot === 'moyen' ? 'yellow' : 'green'}">IA · ${LV[p.bot]}</span>${host ? `<span class="pl-act"><button class="mini" data-lvl="${p.id}" title="Changer le niveau">niveau</button><button class="mini" data-rm="${p.id}" aria-label="Retirer ${esc(p.name)}">×</button></span>` : ''}</div>`
+    : `<div class="pl"><span class="dot"></span>${esc(p.name)}${p.host ? ' <span class="tag yellow">Hôte</span>' : ''}${p.id === L.you ? ' <span class="mut">(toi)</span>' : ''}${PREF[p.pref] ? ` <span class="mut small">${PREF[p.pref]}</span>` : ''}</div>`).join('')
+    + Array.from({ length: Math.max(0, 4 - L.players.length) }, () => '<div class="pl empty">En attente…</div>').join('');
+  $('l-players').querySelectorAll('[data-lvl]').forEach((b) => (b.onclick = () => send({ type: 'botLevel', id: b.dataset.lvl })));
+  $('l-players').querySelectorAll('[data-rm]').forEach((b) => (b.onclick = () => send({ type: 'removeBot', id: b.dataset.rm })));
+  $('l-host-tools').hidden = !host;
+  const me = L.players.find((p) => p.id === L.you); if (me) $('l-pref').value = me.pref || 'any';
   $('btn-start').hidden = !host;
   $('btn-start').textContent = L.players.length < 2 ? 'Lancer un entraînement' : 'Lancer la partie';
-  $('l-info').textContent = L.state === 'game' ? 'Partie en cours…' : host ? (L.players.length < 2 ? 'Seul, tu lances un entraînement de 5 min. Partage le lien pour jouer à plusieurs.' : 'Un Chasseur sera tiré au sort (il tourne à chaque partie).') : 'En attente du lancement par l’hôte…';
+  $('l-info').textContent = L.state === 'game' ? 'Partie en cours…' : host ? (L.players.length < 2 ? 'Seul, tu lances un entraînement de 5 min. Partage le lien pour jouer à plusieurs.' : (L.players.some((p) => p.bot) ? 'Les IA cèdent leur place quand des joueurs arrivent. ' : '') + 'Le Chasseur tourne à chaque partie, en priorité parmi ceux qui le souhaitent.') : 'En attente du lancement par l’hôte…';
 }
 function renderEnd(m) {
   $('e-kicker').textContent = m.practice ? 'FIN DE L’ENTRAÎNEMENT' : 'FIN DE PARTIE';
@@ -60,6 +67,8 @@ $('btn-quick').onclick = () => send({ type: 'quick' });
 $('btn-join').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (c.length !== 4) return toast('Le code fait 4 lettres.'); send({ type: 'join', code: c }); };
 $('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-join').click(); });
 $('btn-start').onclick = () => send({ type: 'start' });
+document.querySelectorAll('[data-bot]').forEach((b) => (b.onclick = () => send({ type: 'addBot', level: b.dataset.bot })));
+$('l-pref').onchange = () => send({ type: 'pref', role: $('l-pref').value });
 $('btn-leave').onclick = () => { location.href = '/'; };
 $('btn-copy').onclick = async () => { const url = location.origin + '/?room=' + lobby.code; try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch { toast(url); } };
 $('btn-back').onclick = () => { show('lobby'); send({ type: 'back' }); };

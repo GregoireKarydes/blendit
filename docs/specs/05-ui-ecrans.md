@@ -15,6 +15,8 @@ Les maquettes sont dans [`docs/maquette/`](../maquette/).
 - Code du salon en grand, bouton **Copier le lien**.
 - Liste des joueurs (pastille de couleur, pseudo, « Hôte »), places libres en pointillés.
 - Réglages de l'hôte : durée de partie, intervalle de balance, carte (V1), salon public ou privé, modificateurs (V1).
+- **IA** (hôte) : ajouter une IA Facile, Moyen ou Fort, changer son niveau, la retirer. Dans le salon seulement, une étiquette « IA » les signale ; en jeu, rien ne les distingue des humains.
+- **Rôle souhaité** : Peu importe, Voyou ou Chasseur. Le Chasseur est choisi en priorité parmi ceux qui le souhaitent.
 - **Lancer la partie** (hôte). À 1 joueur, le lancement démarre un **entraînement solo**.
 
 ## HUD du Voyou
@@ -45,7 +47,7 @@ Les maquettes sont dans [`docs/maquette/`](../maquette/).
 ## Balance du Boss
 
 - **Côté Voyous** : bandeau 3 s, « Le Boss a balancé Chloé au Chasseur ! 39 pts : la plus sage de la bande ». La dénoncée voit en plus « Le Chasseur sait où tu es : bouge ! ».
-- **Côté Chasseur** : la position exacte clignote 5 s sur la carte, avec l'indice de look dans le panneau Enquête.
+- **Côté Chasseur** : un cercle rouge de 16 m apparaît sur la carte, avec le signe distinctif du dénoncé.
 
 ## Arrestation
 

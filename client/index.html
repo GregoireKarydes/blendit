@@ -44,6 +44,11 @@
   <div class="lobby pan">
     <div class="lobby-head"><span class="mut">Salon</span> <span class="code-big" id="l-code"></span><button class="btn" id="btn-copy">Copier le lien</button></div>
     <div id="l-players" class="players"></div>
+    <div class="row" id="l-host-tools">
+      <span class="mut small">Ajouter une IA :</span>
+      <button class="btn" data-bot="facile">Facile</button><button class="btn" data-bot="moyen">Moyen</button><button class="btn" data-bot="fort">Fort</button>
+    </div>
+    <div class="row"><label class="field">Ton rôle souhaité<select id="l-pref"><option value="any">Peu importe</option><option value="voyou">Voyou</option><option value="chasseur">Chasseur</option></select></label></div>
     <div id="l-info" class="mut"></div>
     <div class="row"><button class="btn red big" id="btn-start">Lancer la partie</button><button class="btn outline" id="btn-leave">Quitter</button></div>
   </div>

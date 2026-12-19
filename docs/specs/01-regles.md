@@ -15,6 +15,18 @@ Le contenu du jeu est riche, mais le duel reste simple à lire : chaque camp a t
 - La pénalité « innocent » punit l'arrestation au hasard : le bluff des Voyous a un vrai effet.
 - Repères de départ : avec 6 Voyous, le Chasseur doit en arrêter 3 en 12 min et reçoit 8 dénonciations. Tous les leviers (fréquence des indices, intervalle de dénonciation, pénalité, outils, rayon des témoins) sont dans `shared/config.js`, à régler après les premières parties.
 
+## Joueurs IA
+
+- Quand personne n'est en ligne, la **partie aléatoire** se remplit d'IA qui arrivent une à une, comme des joueurs qui se connectent. Elles cèdent leur place dès qu'un humain rejoint le salon.
+- L'hôte peut aussi ajouter, retirer ou changer le niveau des IA dans n'importe quel salon.
+- Les IA doivent **ressembler le plus possible à des humains** : pseudos crédibles et aucune étiquette en jeu, temps de réaction variables, hésitations, pauses, petits détours, erreurs. Elles passent par les mêmes actions que les joueurs et n'utilisent que ce qu'un humain voit à l'écran.
+
+| Niveau | En Voyou | En Chasseur |
+|---|---|---|
+| Facile | Impulsif : court, coupe à travers les rues, frappe devant témoins, se laisse distraire, oublie parfois de sauter de la voiture | Réagit lentement, ignore les signes distinctifs, finit par arrêter quelqu'un au hasard (beaucoup de bavures) |
+| Moyen | Suit les trottoirs, évite les caméras, attend d'avoir peu de témoins, tente parfois le plongeon | Pose des caméras, recoupe dénonciation et signe distinctif, se trompe de temps en temps |
+| Fort | Marche au rythme des passants, coupe la route de sa cible, frappe sans témoin, prépare ses plongeons, fuit quand il est dénoncé, remonte au classement avant la balance | Réagit vite, déplace ses caméras vers les zones chaudes, pose des contrôles près du port, n'arrête que quand il est sûr |
+
 ## Rôles
 
 | Rôle | Nombre | Objectif | Vue |
@@ -43,7 +55,7 @@ Le jeu est en **chacun pour soi** : aucun Voyou n'a d'allié, sauf alliance d'un
 ## La balance du Boss
 
 - Toutes les **90 s**, le Boss dénonce au Chasseur le Voyou en liberté qui a le **moins de points**.
-- Le Chasseur voit sa **position exacte pendant 5 s** et reçoit **un indice sur son look** (« porte une casquette jaune »).
+- Le Chasseur voit **un cercle de 16 m** autour de lui (centre légèrement décalé) et reçoit **un indice sur son look** (« casquette jaune »). Il doit encore le reconnaître parmi les passants du cercle : la dénonciation aide, mais ne condamne pas d'office.
 - La balance **n'élimine personne** : seul le Chasseur peut éliminer, en arrêtant. Si le Chasseur ne fait rien, personne ne sort.
 - En cas d'égalité, c'est celui qui a marqué son dernier point le plus tôt qui est dénoncé.
 - Un compte à rebours est toujours affiché. Les 10 dernières secondes, le dernier du classement voit un avertissement.
@@ -83,7 +95,7 @@ Chaque Voyou a une jauge de **chaleur** de 0 à 5 étoiles :
 |---|---|
 | Durée de partie | 12 min (5 min en entraînement) |
 | Intervalle de balance (dénonciation) | 90 s |
-| Position révélée au Chasseur | 5 s |
+| Zone de dénonciation | Cercle de 16 m + 1 signe distinctif |
 | Arrestations du Chasseur | 3, +1 toutes les 2 min |
 | Pénalité « innocent » | 20 s d'outils bloqués |
 | Baisse de chaleur | 1 étoile / 20 s |

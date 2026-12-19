@@ -1,6 +1,7 @@
 // Règles d'une partie : le serveur fait autorité sur les points, les éliminations, les alertes et les arrestations.
 import { CFG } from '../shared/config.js';
 import { makeRng } from '../shared/rng.js';
+import { VoyouBot, HunterBot } from './bots.js';
 import { generateCity, npcPos, lights, intersectionAt, stepCar, randomLook, traitKey, traitText, DISTRICT_NAMES, walkBlocked, perimPos } from '../shared/city.js';
 
 const TICK = 50;
@@ -31,18 +32,19 @@ export class Game {
     for (const c of players) {
       const role = c.id === hunter ? 'chasseur' : 'voyou';
       const p = {
-        id: c.id, name: c.name, send: c.send, role, aid: aids.pop(), look: randomLook(this.rng), x: 0, z: 0, yaw: 0,
+        id: c.id, name: c.name, send: c.send, bot: c.bot || null, role, aid: aids.pop(), look: randomLook(this.rng), x: 0, z: 0, yaw: 0,
         mode: 'foot', carId: null, running: false, score: 0, heat: 0, heatT: 0, lastScoreT: 0, arrested: false,
         contract: null, nextContractT: 0, crimeT: {}, inter: null, pingT: 0,
         stats: { feu: 0, vitesse: 0, vol: 0, couteau: 0, ecraser: 0, plongeon: 0, noye: 0 },
       };
+      if (c.bot) p.send = (m) => p.brain && p.brain.receive(m);
       if (role === 'voyou') this.spawn(p);
       this.players.set(c.id, p);
     }
     this.hunter = hunter ? { id: hunter, arrests: CFG.ARRESTS_START, regenT: CFG.ARREST_REGEN, lockUntil: 0, cameras: [], checkpoints: [], innocents: 0, arrested: 0 } : null;
     this.clues = new Map(); // cid -> [{k, key, text}]
     this.nextClueT = CFG.CLUE_EVERY; this.nextDenounceT = CFG.DENOUNCE_EVERY;
-    this.reveal = null; this.marks = [];
+    this.marks = [];
     this.cid = 1;
     const looks = this.voyous().map((p) => ({ aid: p.aid, look: p.look }));
     for (const p of this.players.values()) {
@@ -50,6 +52,7 @@ export class Game {
         me: p.role === 'voyou' ? { aid: p.aid, look: p.look, x: p.x, z: p.z } : null, looks,
         hunterName: hunter ? this.players.get(hunter).name : null, cfg: { cameras: CFG.CAMERAS, checkpoints: CFG.CHECKPOINTS } });
     }
+    for (const p of this.players.values()) if (p.bot) p.brain = p.role === 'chasseur' ? new HunterBot(this, p, p.bot) : new VoyouBot(this, p, p.bot);
     for (const p of this.voyous()) this.newContract(p);
     this.timer = setInterval(() => this.tick(), TICK);
   }
@@ -79,7 +82,8 @@ export class Game {
       const n = this.city.people[g.int(0, this.city.people.length - 1)];
       if (this.dead.has(n.id) || taken.has(n.id)) continue;
       const q = npcPos(n, Math.max(0, this.t));
-      if (k < 150 && Math.hypot(q.x - p.x, q.z - p.z) < 45) continue;
+      const d = Math.hypot(q.x - p.x, q.z - p.z);
+      if (k < 150 && (d < 35 || d > 140)) continue;
       target = n; break;
     }
     if (!target) return;
@@ -312,8 +316,9 @@ export class Game {
         if (this.t >= this.nextClueT) { this.nextClueT += CFG.CLUE_EVERY; this.giveClue(); }
         if (this.t >= this.nextDenounceT) { this.nextDenounceT += CFG.DENOUNCE_EVERY; this.denounce(); }
       }
+      for (const p of this.players.values()) if (p.brain && !this.ended) p.brain.tick(dt, this.t);
+      if (this.ended) return;
       this.marks = this.marks.filter((k) => k.until > this.t);
-      if (this.reveal && this.reveal.until < this.t) this.reveal = null;
       if (this.t >= this.duration) return this.end();
     }
     this.snapshots();
@@ -331,9 +336,10 @@ export class Game {
   denounce() {
     const free = this.free(); if (!free.length) return;
     free.sort((a, b) => a.score - b.score || a.lastScoreT - b.lastScoreT);
-    const p = free[0], k = this.rng.pick(['hat', 'out', 'acc']);
-    this.reveal = { aid: p.aid, until: this.t + CFG.DENOUNCE_REVEAL };
-    this.toHunter({ type: 'ev', kind: 'denounce', aid: p.aid, trait: traitText(p.look, k), text: `Le Boss dénonce le plus sage · signe distinctif : ${traitText(p.look, k)}` });
+    const p = free[0], k = this.rng.pick(['hat', 'out', 'acc']), r = CFG.DENOUNCE_RADIUS;
+    const a = Math.random() * 6.28, o = Math.random() * r * 0.5;
+    this.toHunter({ type: 'ev', kind: 'denounce', x: r2(p.x + Math.cos(a) * o), z: r2(p.z + Math.sin(a) * o), r, k, key: traitKey(p.look, k), trait: traitText(p.look, k),
+      text: `Le Boss dénonce le plus sage : il est dans le cercle rouge · signe distinctif : ${traitText(p.look, k)}` });
     this.toAll({ type: 'ev', kind: 'denounce', name: p.name, text: `Le Boss a balancé ${p.name} au Chasseur ! ${p.score} pts : le plus sage de la bande` }, (o) => o.role !== 'chasseur' && o !== p);
     p.send({ type: 'ev', kind: 'denounce', me: true, text: 'Le Boss t’a balancé ! Le Chasseur sait où tu es : bouge !' });
   }
@@ -348,7 +354,7 @@ export class Game {
     for (const p of this.players.values()) {
       const s = { ...base };
       if (p.role === 'voyou') s.me = { score: p.score, heat: p.heat, mode: p.mode, carId: p.carId };
-      if (p.role === 'chasseur') s.hunter = { arrests: H.arrests, regenIn: r2(H.regenT - this.t), lockIn: r2(Math.max(0, H.lockUntil - this.t)), reveal: this.reveal?.aid ?? null, marks: this.marks.map((k) => k.aid), arrested: H.arrested };
+      if (p.role === 'chasseur') s.hunter = { arrests: H.arrests, regenIn: r2(H.regenT - this.t), lockIn: r2(Math.max(0, H.lockUntil - this.t)), marks: this.marks.map((k) => k.aid), arrested: H.arrested };
       if (p.role === 'indic') s.pingIn = r2(Math.max(0, p.pingT - this.t));
       p.send(s);
     }
