@@ -8,13 +8,13 @@ Des Voyous se fondent parmi des centaines de passants dans une ville générée 
 
 ## État actuel
 
-`index.html` est un **prototype visuel animé**, pas encore jouable. Il montre :
+`demo.html` est un **prototype visuel animé**, pas encore jouable. Il montre :
 
 - une ville 3D low-poly générée à partir d'une graine, différente à chaque partie ;
 - une scène de contrat jouée en boucle ;
 - les trois caméras du jeu : survol, vue Voyou, vue Chasseur.
 
-Pour le lancer, ouvrir `index.html` dans un navigateur récent. Three.js est chargé depuis jsDelivr, donc il faut une connexion internet. On peut aussi servir le dossier avec n'importe quel serveur statique (`python3 -m http.server`) ou via GitHub Pages.
+Pour le lancer, ouvrir `demo.html` dans un navigateur récent. Three.js est chargé depuis jsDelivr, donc il faut une connexion internet. On peut aussi servir le dossier avec n'importe quel serveur statique (`python3 -m http.server`) ou via GitHub Pages.
 
 Paramètres d'URL :
 
