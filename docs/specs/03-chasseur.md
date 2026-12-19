@@ -31,9 +31,9 @@ Le Chasseur dispose d'outils qu'il pose sur la carte. Leur nombre est limité, e
 
 | Outil | Effet | Quantité | Déblocage | MVP |
 |---|---|---|---|---|
-| Arrestation | Arrête le personnage sélectionné | Illimitée | Début | Oui |
-| Caméra | Cône de vision de 35 m. Tout délit dans le cône donne la position exacte du coupable | 3 | Début | Oui |
-| Contrôle de police | Barrage sur une rue : chaque voiture s'arrête 2 s. Un kidnappé dans le coffre provoque l'arrestation | 2 | Début | V1 |
+| Arrestation | Arrête le personnage sélectionné | 3, +1 / 2 min | Début | Oui |
+| Caméra | Cône de vision de 35 m. Tout délit dans le cône donne la position exacte du coupable | 4 | Début | Oui |
+| Contrôle de police | Barrage sur une rue : chaque voiture s'arrête 2 s. Un kidnappé dans le coffre provoque l'arrestation | 2 | Début | Oui |
 | Patrouille | Une voiture de police suit un trajet. Un délit à moins de 15 m d'elle est vu comme par une caméra | 2 | 3 min | V1 |
 | Radars | Toutes les rues : les excès de vitesse donnent la position exacte | — | 6 min | V1 |
 | Drone | Vue rapprochée d'une zone pendant 10 s : les gestes anormaux (courir) s'affichent | 1 / 60 s | 9 min | V1 |

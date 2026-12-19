@@ -1,6 +1,8 @@
 # 08 — Feuille de route
 
-## MVP — première version jouable
+Tout le contenu décrit dans ces specs fait partie du jeu. Cette feuille de route ne fixe que **l'ordre de développement** : chaque étape ajoute une couche à un jeu déjà jouable, pour pouvoir tester et équilibrer au fur et à mesure.
+
+## Étape 1 (MVP) — première version jouable
 
 Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'écran de fin.
 
@@ -8,19 +10,17 @@ Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'�
 - [ ] Serveur Node + WebSocket, salons par code, partie aléatoire, entraînement solo
 - [ ] Ville et passants générés à partir de la graine, identiques partout
 - [ ] Voyou : marche, course, conduite, voitures garées à voler
-- [ ] Contrats avec cible décrite par 3 traits
-- [ ] Méthodes : couteau (10), écraser (20), plongeon (40)
-- [ ] Délits : feu rouge (+1), vol de voiture (+2)
-- [ ] Témoins et alertes au Chasseur
-- [ ] Chasseur : vue de dessus, sélection, arrestations illimitées avec pénalité « innocent », 3 caméras
+- [ ] Contrats avec cible décrite par ses traits, méthode demandée et multiplicateur
+- [ ] Méthodes : couteau, écraser, plongeon (kidnapping + saut avant l'eau)
+- [ ] Délits : feu rouge, excès de vitesse, vol de voiture
+- [ ] Témoins, chaleur, alertes au Chasseur
+- [ ] Chasseur : vue de dessus, sélection, arrestation, caméras, contrôles de police
 - [ ] Indices progressifs et repères sur les suspects
 - [ ] Dénonciation du Boss toutes les 90 s (position 5 s + indice de look), indics qui signalent des zones
 - [ ] Classement en direct, écran de fin avec titres rigolos
 - [ ] Déploiement sur un hébergeur Node
 
-## V1 — le chaos
-
-- Chaleur, méthode demandée avec multiplicateur, excès de vitesse, contrôles de police, arrestations limitées si besoin d'équilibrage
+## Étape 2 (V1) — le chaos et le bluff
 
 - Méthodes : café empoisonné, bouche d'égout, pot de fleurs, conteneur de grue, voiture incendiée, grande roue
 - Délits : tag, distributeur, camion de glaces
@@ -34,7 +34,7 @@ Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'�
 - Best-of en replays
 - Vote de la carte dans le salon
 
-## V2 — les îles et le mobile
+## Étape 3 (V2) — les îles et le mobile
 
 - Cartes Île tropicale, Île volcan, Station de ski, avec leurs méthodes, événements et outils
 - Contrôles mobiles et téléphone-manette
