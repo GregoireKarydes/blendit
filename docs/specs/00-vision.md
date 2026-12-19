@@ -2,7 +2,7 @@
 
 ## Pitch
 
-Une ville cartoon grouille de centaines de passants. Parmi eux, des joueurs déguisés en passants ordinaires. Chacun a reçu un contrat du Boss : éliminer une cible précise, si possible de la façon la plus spectaculaire. Le score de tout le monde est public. Toutes les 90 secondes, le plus sage de la bande est balancé. Au-dessus de la ville, le Chasseur pose des caméras, monte des contrôles de police et recoupe les indices. Il doit trouver qui, dans la foule, n'est pas un vrai passant.
+Une ville cartoon grouille de centaines de passants. Parmi eux, des joueurs déguisés en passants ordinaires. Chacun a reçu un contrat du Boss : éliminer une cible précise, si possible de la façon la plus spectaculaire. Le score de tout le monde est public. Toutes les 90 secondes, le Boss dénonce le plus sage de la bande au Chasseur. Au-dessus de la ville, le Chasseur pose des caméras, monte des contrôles de police et recoupe les indices. Il doit trouver qui, dans la foule, n'est pas un vrai passant.
 
 ## Inspirations
 
@@ -16,7 +16,7 @@ Une ville cartoon grouille de centaines de passants. Parmi eux, des joueurs dég
 ## Les 5 piliers
 
 1. **Se fondre dans la foule.** Bouger comme un passant est la meilleure protection. Courir, conduire mal ou faire un coup devant témoin trahit.
-2. **La surenchère.** Le score est partagé et le dernier est éliminé : il faut prendre des risques pour ne pas finir dernier.
+2. **La surenchère.** Le score est partagé et le dernier est dénoncé au Chasseur : il faut prendre des risques pour ne pas finir dernier.
 3. **Le chaos fait la couverture.** Paniques, événements et diversions créent des moments où tout est possible.
 4. **Une ville vivante et toujours nouvelle.** Chaque partie génère une ville différente, avec ses quartiers, son trafic et ses événements.
 5. **Simple à prendre en main.** Une touche d'action contextuelle, des règles qu'on comprend en une manche.
@@ -25,7 +25,7 @@ Une ville cartoon grouille de centaines de passants. Parmi eux, des joueurs dég
 
 - Des groupes d'amis, en soirée, en vocal ou dans la même pièce.
 - De 4 à 11 joueurs : 1 Chasseur et 3 à 10 Voyous. Un mode entraînement solo permet de découvrir la ville et les contrats.
-- Parties de 10 à 15 minutes, enchaînées. Le rôle de Chasseur tourne entre les joueurs.
+- Parties de 12 minutes, enchaînées. Le rôle de Chasseur tourne entre les joueurs.
 
 ## Plateformes
 

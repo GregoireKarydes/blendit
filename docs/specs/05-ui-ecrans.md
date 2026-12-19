@@ -44,7 +44,12 @@ Les maquettes sont dans [`docs/maquette/`](../maquette/).
 
 ## Balance du Boss
 
-Bandeau plein écran 3 s : « Chloé a été balancée ! 39 pts : la plus sage de la bande », puis « Chloé devient indic ». Classement mis à jour, prochain chrono.
+- **Côté Voyous** : bandeau 3 s, « Le Boss a balancé Chloé au Chasseur ! 39 pts : la plus sage de la bande ». La dénoncée voit en plus « Le Chasseur sait où tu es : bouge ! ».
+- **Côté Chasseur** : la position exacte clignote 5 s sur la carte, avec l'indice de look dans le panneau Enquête.
+
+## Arrestation
+
+Bandeau 3 s : « Nico a arrêté Max ! », puis « Max devient indic ». Si c'était un innocent : « Bavure ! Outils bloqués 20 s ».
 
 ## Fin de partie
 

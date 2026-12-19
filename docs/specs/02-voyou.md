@@ -20,7 +20,7 @@ L'action contextuelle (E) choisit seule ce qu'elle fait selon ce qui est à port
 - Monter dans une voiture garée ou à l'arrêt : E à moins de 3 m. Le conducteur PNJ est éjecté (vol de voiture, c'est un délit).
 - Avancer, freiner, reculer et tourner avec les mêmes touches que la marche. La physique est arcade.
 - E pour descendre, Espace pour sauter en marche (roulade, et la voiture continue sur sa lancée).
-- Une voiture qui touche l'eau coule. Le conducteur encore à bord est éliminé (« Noyé »).
+- Une voiture qui touche l'eau coule. Le conducteur encore à bord perd 10 points et réapparaît sur le quai 5 s plus tard (« Noyé ! »).
 
 ## Les contrats
 
@@ -97,6 +97,6 @@ Ils rapportent peu, mais aident à ne pas être dernier. Chaque délit a un dél
 
 ## Les indics
 
-- Un Voyou éliminé (balancé ou arrêté) devient **indic** : il voit la ville d'en haut comme le Chasseur, sans les indices.
+- Un Voyou arrêté devient **indic** : il voit la ville d'en haut comme le Chasseur, sans les indices.
 - Toutes les **60 s**, il peut **signaler une zone** au Chasseur (cercle jaune de 40 m).
 - Rien ne l'oblige à dire la vérité.

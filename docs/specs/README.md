@@ -7,7 +7,7 @@
 | # | Document | Contenu |
 |---|---|---|
 | 00 | [Vision](00-vision.md) | Pitch, inspirations, piliers, public, plateformes |
-| 01 | [Règles du jeu](01-regles.md) | Rôles, déroulé d'une partie, score, balance du Boss, victoire |
+| 01 | [Règles du jeu](01-regles.md) | Rôles, déroulé d'une partie, score, dénonciation du Boss, victoire |
 | 02 | [Le Voyou](02-voyou.md) | Contrôles, contrats, méthodes, délits, chaleur, coups bas, indics |
 | 03 | [Le Chasseur](03-chasseur.md) | Vue de dessus, enquête et indices, gestion de la ville, arrestations |
 | 04 | [Ville, cartes et monde vivant](04-ville-et-cartes.md) | Génération, quartiers, campagne, passants, trafic, événements, chaos, cartes îles |

@@ -14,7 +14,7 @@ Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'�
 - [ ] Témoins, chaleur, alertes au Chasseur
 - [ ] Chasseur : vue de dessus, sélection, arrestation, caméras, contrôles de police
 - [ ] Indices progressifs et repères sur les suspects
-- [ ] Balance du Boss toutes les 90 s, indics qui signalent des zones
+- [ ] Dénonciation du Boss toutes les 90 s (position 5 s + indice de look), indics qui signalent des zones
 - [ ] Classement en direct, écran de fin avec titres rigolos
 - [ ] Déploiement sur un hébergeur Node
 

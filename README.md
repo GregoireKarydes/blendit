@@ -28,13 +28,12 @@ Paramètres d'URL :
 - **Les Voyous**, de 6 à 10 joueurs, chacun pour soi : ils sont perdus parmi les passants et doivent passer inaperçus.
 - **Le Chasseur**, 1 joueur, uniquement en vue de dessus façon SimCity : il gère la ville et arrête les Voyous.
 
-### Règle du battle royale
+### Règle de la dénonciation
 
 - Le score de chaque Voyou est visible par tous en temps réel.
-- Toutes les 90 s, le Voyou qui a le moins de points est « balancé par le Boss » et éliminé.
-- Un Voyou arrêté par le Chasseur est éliminé aussi.
-- Les éliminés deviennent des **indics** : ils peuvent signaler une zone au Chasseur.
-- Le dernier Voyou en liberté gagne.
+- Toutes les 90 s, le Boss **dénonce** au Chasseur le Voyou qui a le moins de points : position exacte pendant 5 s et un indice sur son look.
+- Seul le Chasseur élimine, en arrêtant. Les Voyous arrêtés deviennent des **indics** : ils peuvent signaler une zone au Chasseur.
+- Fin au bout de 12 min ou quand tous les Voyous sont arrêtés. Le meilleur score parmi les Voyous libres gagne. Le Chasseur gagne s'il en a arrêté au moins la moitié.
 
 ### Contrats
 
