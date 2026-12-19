@@ -25,7 +25,7 @@ Une ville cartoon grouille de centaines de passants. Parmi eux, des joueurs dég
 
 - Des groupes d'amis, en soirée, en vocal ou dans la même pièce.
 - De 4 à 11 joueurs : 1 Chasseur et 3 à 10 Voyous. Un mode entraînement solo permet de découvrir la ville et les contrats.
-- Parties de 12 minutes, enchaînées. Le rôle de Chasseur tourne entre les joueurs.
+- Parties de 10 minutes, enchaînées. Le rôle de Chasseur tourne entre les joueurs.
 
 ## Plateformes
 

@@ -8,17 +8,19 @@ Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'�
 - [ ] Serveur Node + WebSocket, salons par code, partie aléatoire, entraînement solo
 - [ ] Ville et passants générés à partir de la graine, identiques partout
 - [ ] Voyou : marche, course, conduite, voitures garées à voler
-- [ ] Contrats avec cible décrite par ses traits, méthode demandée et multiplicateur
-- [ ] Méthodes : couteau, écraser, plongeon (kidnapping + saut avant l'eau)
-- [ ] Délits : feu rouge, excès de vitesse, vol de voiture
-- [ ] Témoins, chaleur, alertes au Chasseur
-- [ ] Chasseur : vue de dessus, sélection, arrestation, caméras, contrôles de police
+- [ ] Contrats avec cible décrite par 3 traits
+- [ ] Méthodes : couteau (10), écraser (20), plongeon (40)
+- [ ] Délits : feu rouge (+1), vol de voiture (+2)
+- [ ] Témoins et alertes au Chasseur
+- [ ] Chasseur : vue de dessus, sélection, arrestations illimitées avec pénalité « innocent », 3 caméras
 - [ ] Indices progressifs et repères sur les suspects
 - [ ] Dénonciation du Boss toutes les 90 s (position 5 s + indice de look), indics qui signalent des zones
 - [ ] Classement en direct, écran de fin avec titres rigolos
 - [ ] Déploiement sur un hébergeur Node
 
 ## V1 — le chaos
+
+- Chaleur, méthode demandée avec multiplicateur, excès de vitesse, contrôles de police, arrestations limitées si besoin d'équilibrage
 
 - Méthodes : café empoisonné, bouche d'égout, pot de fleurs, conteneur de grue, voiture incendiée, grande roue
 - Délits : tag, distributeur, camion de glaces
