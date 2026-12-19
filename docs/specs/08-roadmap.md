@@ -7,17 +7,18 @@ Tout le contenu décrit dans ces specs fait partie du jeu. Cette feuille de rout
 Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'écran de fin.
 
 - [x] Prototype visuel animé et maquette des écrans
-- [ ] Serveur Node + WebSocket, salons par code, partie aléatoire, entraînement solo
-- [ ] Ville et passants générés à partir de la graine, identiques partout
-- [ ] Voyou : marche, course, conduite, voitures garées à voler
-- [ ] Contrats avec cible décrite par ses traits, méthode demandée et multiplicateur
-- [ ] Méthodes : couteau, écraser, plongeon (kidnapping + saut avant l'eau)
-- [ ] Délits : feu rouge, excès de vitesse, vol de voiture
-- [ ] Témoins, chaleur, alertes au Chasseur
-- [ ] Chasseur : vue de dessus, sélection, arrestation, caméras, contrôles de police
-- [ ] Indices progressifs et repères sur les suspects
-- [ ] Dénonciation du Boss toutes les 90 s (position 5 s + indice de look), indics qui signalent des zones
-- [ ] Classement en direct, écran de fin avec titres rigolos
+- [x] Serveur Node + WebSocket, salons par code, partie aléatoire, entraînement solo
+- [x] Ville et passants générés à partir de la graine, identiques partout
+- [x] Voyou : marche, course, conduite, voitures garées à voler
+- [x] Contrats avec cible décrite par ses traits, méthode demandée et multiplicateur
+- [x] Méthodes : couteau, écraser, plongeon (kidnapping + saut avant l'eau)
+- [x] Délits : feu rouge, excès de vitesse, vol de voiture
+- [x] Témoins, chaleur, alertes au Chasseur
+- [x] Chasseur : vue de dessus, sélection, arrestation, caméras, contrôles de police
+- [x] Indices progressifs et repères sur les suspects
+- [x] Dénonciation du Boss toutes les 90 s (position 5 s + indice de look), indics qui signalent des zones
+- [ ] Premières parties de test et réglage de l'équilibre (`shared/config.js`)
+- [x] Classement en direct, écran de fin avec titres rigolos
 - [ ] Déploiement sur un hébergeur Node
 
 ## Étape 2 (V1) — le chaos et le bluff

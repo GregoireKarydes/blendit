@@ -7,18 +7,17 @@ blendit/
 ├── shared/          Code commun client et serveur (ES modules, sans dépendance)
 │   ├── config.js    Toutes les valeurs d'équilibrage
 │   ├── rng.js       Générateur pseudo-aléatoire déterministe
-│   ├── city.js      Génération de la ville (données pures : pâtés, rues, passants, voitures garées)
-│   └── protocol.js  Types de messages réseau
+│   └── city.js      Ville (pâtés, passants, voitures garées), feux, collisions, physique des voitures
 ├── server/
 │   ├── index.js     Serveur HTTP (fichiers statiques) + WebSocket
-│   ├── room.js      Un salon : joueurs, réglages, boucle de partie
-│   └── game.js      Règles : contrats, éliminations, délits, chaleur, balance, outils du Chasseur
+│   ├── room.js      Un salon : joueurs, hôte, lancement
+│   └── game.js      Règles : contrats, éliminations, délits, chaleur, dénonciation, outils du Chasseur
 ├── client/
-│   ├── index.html   Accueil, salon, jeu
-│   ├── main.js      Écrans et réseau
-│   ├── render.js    Rendu Three.js de la ville à partir des données de city.js
-│   ├── voyou.js     Contrôles et HUD du Voyou
-│   └── chasseur.js  Contrôles et HUD du Chasseur
+│   ├── index.html   Accueil, salon, jeu, fin
+│   ├── style.css    Interface
+│   ├── main.js      Écrans et connexion
+│   ├── render.js    Rendu Three.js de la ville, de la foule et des effets
+│   └── play.js      Contrôles et HUD du Voyou, du Chasseur et des indics
 └── demo.html        Prototype visuel animé (autonome)
 ```
 

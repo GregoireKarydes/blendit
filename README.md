@@ -6,20 +6,56 @@ Des Voyous se fondent parmi des centaines de passants dans une ville générée 
 
 ![Survol de la ville](docs/captures/survol.png)
 
-## État actuel
+## Jouer
 
-`demo.html` est un **prototype visuel animé**, pas encore jouable. Il montre :
+Il faut [Node.js](https://nodejs.org) 18 ou plus récent.
 
-- une ville 3D low-poly générée à partir d'une graine, différente à chaque partie ;
-- une scène de contrat jouée en boucle ;
-- les trois caméras du jeu : survol, vue Voyou, vue Chasseur.
+```bash
+npm install
+npm start
+```
 
-Pour le lancer, ouvrir `demo.html` dans un navigateur récent. Three.js est chargé depuis jsDelivr, donc il faut une connexion internet. On peut aussi servir le dossier avec n'importe quel serveur statique (`python3 -m http.server`) ou via GitHub Pages.
+Puis ouvrir <http://localhost:3000>, choisir un pseudo et **Créer une partie**. Partage le lien du salon (`?room=CODE`) avec tes amis sur le même réseau, ou déploie le serveur en ligne (voir plus bas).
 
-Paramètres d'URL :
+- Seul dans le salon, le bouton lance un **entraînement** de 5 min, sans Chasseur.
+- À partir de 2 joueurs, un **Chasseur** est désigné (il tourne à chaque partie), les autres sont **Voyous**.
 
-- `?seed=12345` : génère une ville précise ;
-- `?view=voyou` ou `?view=chasseur` : ouvre directement sur une vue.
+### Contrôles
+
+| | Voyou | Chasseur / indic |
+|---|---|---|
+| Se déplacer | ZQSD / WASD / flèches | Glisser la carte, ZQSD, molette pour zoomer |
+| Courir (suspect !) | Maj | |
+| Action principale | E (couteau, kidnapper, voler une voiture, descendre) | Clic : sélectionner un personnage |
+| Action secondaire | F | Barre du bas : caméras, contrôles de police |
+| Sauter de la voiture en marche | Espace | |
+
+### Options du serveur
+
+| Variable | Effet |
+|---|---|
+| `PORT` | Port d'écoute (3000 par défaut) |
+| `LOCAL_THREE=1` | Sert Three.js depuis `node_modules` au lieu du CDN (jeu hors ligne) |
+| `BLENDIT_FAST=1` | Intervalles raccourcis pour tester (indices, dénonciation) |
+
+### Déployer en ligne
+
+N'importe quel hébergeur Node qui accepte les WebSockets convient (Render, Fly.io, Railway…) : commande de démarrage `npm start`, port fourni par la variable `PORT`. Un seul processus sert le jeu et les fichiers.
+
+## Prototype visuel
+
+`demo.html` est un prototype visuel animé et autonome (survol de la ville, scène de contrat en boucle, vue du Chasseur). Il s'ouvre directement dans un navigateur et peut être publié sur GitHub Pages.
+
+## Organisation du code
+
+```
+shared/   config.js (équilibrage), rng.js, city.js (ville, passants, feux, collisions, voitures)
+server/   index.js (HTTP + WebSocket), room.js (salons), game.js (règles de la partie)
+client/   index.html, style.css, main.js (écrans), render.js (rendu 3D), play.js (contrôles et HUD)
+docs/     specs/ (spécifications complètes), maquette/, captures/
+```
+
+Les spécifications détaillées sont dans [`docs/specs/`](docs/specs/README.md).
 
 ## Le concept
 
