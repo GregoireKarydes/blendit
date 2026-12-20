@@ -208,14 +208,13 @@ export class World {
       }
       for (const [sx, sz, ok] of [[7.1, 7.1, a <= N - 2 && b <= N - 1], [-7.1, -7.1, a >= 1 && b >= 1]]) {
         if (!ok || inRiver(Z + sz)) continue; const px = X + sx, pz = Z + sz;
-        cy(0.18, 0.18, 5.2, 6, '#2D2A4A', px, 2.9, pz); bx(0.9, 1.7, 0.9, '#1E1B33', px, 5.7, pz);
+        // plus de poteaux de feux : les barrières suffisent
         lampPos.push([px - Math.sign(sx) * 0.5, pz - Math.sign(sz) * 0.5]);
       }
     }
     const lg = new THREE.SphereGeometry(0.34, 8, 6), m4 = new THREE.Matrix4();
     this.lampEW = new THREE.InstancedMesh(lg, basic('#38E54D'), lampPos.length); this.lampNS = new THREE.InstancedMesh(lg, basic('#FF3B3B'), lampPos.length);
     lampPos.forEach(([x, z], k) => { this.lampEW.setMatrixAt(k, m4.makeTranslation(x, 6.15, z)); this.lampNS.setMatrixAt(k, m4.makeTranslation(x, 5.3, z)); });
-    G.add(this.lampEW, this.lampNS);
     // barrières jouets aux feux : baissées quand les voitures doivent s'arrêter (les piétons passent), levées sinon.
     // Une voiture qui fonce dedans la casse.
     const bars = [];
@@ -1080,7 +1079,7 @@ export class World {
   tickBarriers(L, dt, t) {
     const B = this.barriers, q = new THREE.Matrix4(), r = new THREE.Matrix4(), e = new THREE.Euler();
     B.list.forEach((b, k) => {
-      const go = b.ax === 'ew' ? L.ew || L.ewAmber : L.ns || L.nsAmber, broken = t - b.broken < 20;
+      const go = b.ax === 'ew' ? L.ew || L.ewAmber : L.ns || L.nsAmber, broken = t - b.broken < 8;
       b.ang += ((go ? 1.35 : 0) - b.ang) * Math.min(1, dt * 3);
       if (broken) { B.arms.setMatrixAt(k, ZERO); return; }
       // le bras part du poteau et traverse la chaussée ; il se lève en pivotant
@@ -1092,15 +1091,17 @@ export class World {
     });
     B.arms.instanceMatrix.needsUpdate = true;
   }
+  breakBarrier(k, t) { const b = this.barriers?.list[k]; if (!b || t - b.broken < 8) return null; b.broken = t; const cx = b.ax === 'ew' ? b.x : b.px - b.side * 5.6, cz = b.ax === 'ew' ? b.pz - b.side * 5.6 : b.z;
+    for (let i = 0; i < 6; i++) this.part(new THREE.BoxGeometry(0.3, 0.3, 1.6), i % 2 ? '#FFFFFF' : '#FF3D57', cx + rr(-2, 2), 1.4, cz + rr(-2, 2), [rr(-6, 6), rr(5, 9), rr(-6, 6)], 1.6, { spin: 9 }); return { x: cx, z: cz }; }
   // une voiture lancée casse les barrières baissées qu'elle touche
   smashBarriers(cars, t) {
     const B = this.barriers; if (!B) return [];
     const hit = [];
     for (const b of B.list) {
-      if (b.ang > 0.6 || t - b.broken < 20) continue;
+      if (b.ang > 0.6 || t - b.broken < 8) continue;
       const cx = b.ax === 'ew' ? b.x : b.px - b.side * 5.6, cz = b.ax === 'ew' ? b.pz - b.side * 5.6 : b.z;
       for (const c of cars) if (Math.abs(c.speed) > 3 && Math.abs(c.x - (b.ax === 'ew' ? b.x : c.x)) < 1.6 && Math.abs(c.z - (b.ax === 'ns' ? b.z : c.z)) < 1.6 && Math.hypot(c.x - cx, c.z - cz) < 6) {
-        b.broken = t; hit.push(b);
+        hit.push(b); break;
         for (let k = 0; k < 6; k++) this.part(new THREE.BoxGeometry(0.3, 0.3, 1.6), k % 2 ? '#FFFFFF' : '#FF3D57', cx + rr(-2, 2), 1.4, cz + rr(-2, 2), [rr(-6, 6), rr(5, 9), rr(-6, 6)], 1.6, { spin: 9 });
         break;
       }

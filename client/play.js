@@ -133,6 +133,7 @@ export class Play {
         break;
       case 'boom': A.play('boom', m.x, m.z, 1.2); w.explosion(m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: sfx('bombe'), until: this.t + 2, t0: this.t, bg: '#FF9F1C', big: true, comic: true }); break;
       case 'splash': w.splash(m.x, m.z); break;
+      case 'smash': { const p = w.breakBarrier(m.b, this.t); if (p) { A.play('splat', p.x, p.z, 0.8); this.pops.push({ x: p.x, z: p.z, text: 'CRAC !', until: this.t + 1.4, t0: this.t, bg: '#FFD600', big: true, comic: true }); } break; }
       case 'smoke': A.play('whoosh', m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: 'PSCHHHH !', until: this.t + 1.6, t0: this.t, bg: '#E4E1EA', big: true, comic: true }); break;
       case 'pickup': A.play('coin'); this.flash(m.text, 'info'); break;
       case 'cooldown': this.flash(`${CD_LABEL[m.a] || 'Action'} : encore ${Math.ceil(m.left)} s`, 'info'); break;
@@ -272,10 +273,8 @@ export class Play {
       for (const c of cars) { const prev = this.carRender?.get(c.id); if (prev && !(this.car && c.id === this.carId)) { c.x = lerp(prev.x, c.x, 0.35); c.z = lerp(prev.z, c.z, 0.35); c.yaw = angLerp(prev.yaw, c.yaw, 0.35); } }
       this.carRender = new Map(cars.map((c) => [c.id, c]));
       w.syncCars(cars, t, null);
-      // barrières de feu : on peut les défoncer en voiture
-      const moving = S.cars.filter((c) => c[5] && Math.abs(c[4]) > 3).map((c) => ({ x: c[1], z: c[2], speed: c[4] }));
-      if (this.car) moving.push({ x: this.car.x, z: this.car.z, speed: this.car.speed });
-      for (const b of w.smashBarriers(moving, t)) { A.play('splat', b.x, b.z, 0.8); this.pops.push({ x: b.x, z: b.z, text: 'CRAC !', until: t + 1.4, t0: t, bg: '#FFD600', big: true, comic: true }); }
+      // barrières : celui qui conduit signale la casse au serveur, qui la montre à tout le monde
+      if (this.car && Math.abs(this.car.speed) > 3) for (const b of w.smashBarriers([{ x: this.car.x, z: this.car.z, speed: this.car.speed }], t)) { const k = w.barriers.list.indexOf(b); if (k !== this.lastSmash || t - (this.lastSmashT || 0) > 2) { this.lastSmash = k; this.lastSmashT = t; this.send({ type: 'act', a: 'smash', b: k }); } }
       w.setProps({ cams: S.cams || [], crates: S.crates || [], traps: S.traps || [], camR: MODE.CAM_R }, this.cop);
       for (const s of S.smokes || []) w.smokeCloud(s[0], s[1], MODE.SMOKE_R * Math.min(1, (MODE.SMOKE_TIME - s[2]) * 3 + 0.3), dt);
     }

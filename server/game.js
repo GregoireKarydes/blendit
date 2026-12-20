@@ -464,6 +464,7 @@ export class Game {
       car.stolen = true; return this.drive(p, car);
     }
     if ((a === 'exit' || a === 'jump') && p.mode === 'car') return this.leaveCar(p, a === 'jump');
+    if (a === 'smash' && p.mode === 'car' && Number.isInteger(m.b) && m.b >= 0 && m.b < 2000 && this.t - ((this.smashT || (this.smashT = {}))[m.b] || -99) > 8) { this.smashT[m.b] = this.t; return this.toAll({ type: 'ev', kind: 'smash', b: m.b }); }
     if (a === 'honk' && this.t - (p.honkT || -9) > 1) { p.honkT = this.t; this.toAll({ type: 'ev', kind: 'sound', s: p.mode === 'car' ? 'horn' : 'whistle', x: r2(p.x), z: r2(p.z) }); }
   }
   leave(id) {
