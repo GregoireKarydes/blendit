@@ -832,6 +832,8 @@ export class World {
       dots: IM(mergeGeometries((() => { const g = []; for (const la of [-0.55, -0.15, 0.25, 0.6]) for (let k = 0; k < 8; k++) { const lo = k * Math.PI / 4 + (la > 0 ? 0.4 : 0), r = 0.9; g.push(new THREE.SphereGeometry(0.1, 6, 4).translate(r * Math.cos(la) * Math.cos(lo), 1.4 + 0.86 * Math.sin(la), r * Math.cos(la) * Math.sin(lo))); } return g; })()), W, false),
       stripes: IM(mergeGeometries([-0.5, -0.15, 0.2, 0.52].map((dy) => new THREE.TorusGeometry(Math.sqrt(Math.max(0.05, 0.86 * 0.86 - dy * dy)) * 1.03, 0.07, 4, 24).rotateX(Math.PI / 2).translate(0, 1.4 + dy * 0.95, 0))), W, false),
       leash: IM((() => { const a = new THREE.Vector3(0.05, 1.05, 1.0), b = new THREE.Vector3(1.05, 1.3, 1.6), d = b.clone().sub(a), g = new THREE.CylinderGeometry(0.035, 0.035, d.length(), 4); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); })(), basic('#E63946'), false),
+      handL: IM(new THREE.SphereGeometry(0.19, 10, 8).translate(0, -0.4, 0), W, false), handR: IM(new THREE.SphereGeometry(0.19, 10, 8).translate(0, -0.4, 0), W, false),
+      shoeL: IM(new RoundedBoxGeometry(0.62, 0.26, 0.4, 2, 0.11).translate(0.1, -0.4, 0), W, false), shoeR: IM(new RoundedBoxGeometry(0.62, 0.26, 0.4, 2, 0.11).translate(0.1, -0.4, 0), W, false),
       armL: IM(new THREE.CapsuleGeometry(0.17, 0.4, 2, 6), W, false), armR: IM(new THREE.CapsuleGeometry(0.17, 0.4, 2, 6), W, false),
       glass: IM(new THREE.BoxGeometry(0.2, 0.24, 1.0), toon('#15132B'), false),
       hairCap: IM(half(0.61), W, false), hairLong: IM(new THREE.BoxGeometry(0.34, 0.95, 1.0), W, false), hairBun: IM(new THREE.IcosahedronGeometry(0.28, 1), W, false),
@@ -861,12 +863,13 @@ export class World {
   }
   setLook(i, l) {
     const s = this.slots[i], c = new THREE.Color(), I = this.inst;
-    for (const k of [...s.parts, 'legL', 'legR', 'armL', 'armR', ...DOG]) I[k].setMatrixAt(i, ZERO);
+    for (const k of [...s.parts, 'legL', 'legR', 'armL', 'armR', 'handL', 'handR', 'shoeL', 'shoeR', ...DOG]) I[k].setMatrixAt(i, ZERO);
     s.look = l; s.parts = partsFor(l); s.wasHidden = true;
     const sc = (k, v) => I[k].setColorAt(i, c.set(v));
     sc('body', l.cOut); sc('skirt', l.cOut); sc('hood', l.cOut); sc('head', l.skin); sc('hairCap', l.cHair); sc('hairLong', l.cHair); sc('hairBun', l.cHair);
     sc('brim', l.cHat); sc('crown', l.cHat); sc('tall', l.cHat); sc('band', BANDS[l.band] || '#FFFFFF'); sc('capDome', l.cHat); sc('visor', l.cHat); sc('beanie', l.cHat);
-    sc('legL', l.legs); sc('legR', l.legs); sc('nose', l.skin); sc('armL', l.cOut); sc('armR', l.cOut); sc('canopy', l.ucol); sc('pack', l.cPack); sc('balloon', l.ucol); sc('flowers', l.ucol); sc('scoop', l.ucol); sc('tie', l.cTie || '#E63946');
+    sc('legL', l.legs); sc('legR', l.legs); sc('nose', l.skin); sc('armL', l.cOut); sc('armR', l.cOut); sc('handL', l.skin); sc('handR', l.skin);
+    { const SH = ['#2A1E18', '#F4F1E8', '#8D5A3B', '#E63946', '#2F7BFF', '#1B1530'], h = [...String(l.cOut) + String(l.legs)].reduce((a, c) => a + c.charCodeAt(0), 0); sc('shoeL', SH[h % SH.length]); sc('shoeR', SH[h % SH.length]); } sc('canopy', l.ucol); sc('pack', l.cPack); sc('balloon', l.ucol); sc('flowers', l.ucol); sc('scoop', l.ucol); sc('tie', l.cTie || '#E63946');
     { const c = new THREE.Color(l.cOut), lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; sc('dots', lum > 0.6 ? '#1B1530' : '#FFFFFF'); sc('stripes', lum > 0.6 ? '#1B1530' : '#FFFFFF'); } sc('dogBody', l.cDog); sc('dogHead', l.cDog); sc('dogTail', l.cDog);
     for (const k in I) if (I[k].instanceColor) I[k].instanceColor.needsUpdate = true;
   }
@@ -884,7 +887,7 @@ export class World {
     this.charPos.length = 0; let mkc = 0, susc = 0;
     const write = (i, x, z, yaw, moving, speed, hidden, extraY = 0, roll = 0, squash = 1, pitch = 0, ges = null) => {
       const s = this.slots[i];
-      if (hidden) { if (!s.wasHidden) { for (const k of [...s.parts, 'legL', 'legR', 'armL', 'armR', 'phone', ...DOG]) I[k].setMatrixAt(i, ZERO); s.wasHidden = true; } return; }
+      if (hidden) { if (!s.wasHidden) { for (const k of [...s.parts, 'legL', 'legR', 'armL', 'armR', 'handL', 'handR', 'shoeL', 'shoeR', 'phone', ...DOG]) I[k].setMatrixAt(i, ZERO); s.wasHidden = true; } return; }
       s.wasHidden = false; s.x = x; s.z = z;
       if (ges === 'look') yaw += Math.sin(t * 2.2 + i) * 0.9; else if (ges === 'shoe') { squash = 0.72; pitch = 0.35; extraY -= 0.25; }
       else if (ges === 'sit') { extraY -= 0.5; squash = 0.85; }
@@ -895,11 +898,11 @@ export class World {
       mB.compose(pv, q, sv); if (roll) mB.multiply(m2.makeRotationZ(roll)); if (pitch) mB.multiply(m2.makeRotationX(pitch));
       for (const k of s.parts) I[k].setMatrixAt(i, m2.multiplyMatrices(mB, LOC[k]));
       I.phone.setMatrixAt(i, ges === 'phone' ? m2.multiplyMatrices(mB, LOC.phone) : ZERO);
-      I.legL.setMatrixAt(i, m2.multiplyMatrices(mB, legM(0.26, sw)));
-      I.legR.setMatrixAt(i, m2.multiplyMatrices(mB, legM(-0.26, -sw)));
+      I.legL.setMatrixAt(i, m2.multiplyMatrices(mB, legM(0.26, sw))); I.shoeL.setMatrixAt(i, m2);
+      I.legR.setMatrixAt(i, m2.multiplyMatrices(mB, legM(-0.26, -sw))); I.shoeR.setMatrixAt(i, m2);
       const up = ges === 'dance' ? Math.PI * 0.8 : speed > 4 ? Math.PI * 0.75 : 0, wave = ges === 'wave' ? Math.PI * 0.85 + Math.sin(t * 9) * 0.35 : 0; // bras en l'air quand on danse ou qu'on fuit en panique
-      I.armL.setMatrixAt(i, m2.multiplyMatrices(mB, armM(0.86, -sw * 1.1, -0.35 - up)));
-      I.armR.setMatrixAt(i, m2.multiplyMatrices(mB, armM(-0.86, sw * 1.1, 0.35 + up + wave)));
+      I.armL.setMatrixAt(i, m2.multiplyMatrices(mB, armM(0.86, -sw * 1.1, -0.35 - up))); I.handL.setMatrixAt(i, m2);
+      I.armR.setMatrixAt(i, m2.multiplyMatrices(mB, armM(-0.86, sw * 1.1, 0.35 + up + wave))); I.handR.setMatrixAt(i, m2);
       if (l.acc === 5) {
         pv.set(x, 0.3 + Math.abs(Math.sin(s.ph * 1.3)) * 0.22, z); sv.set(1, 1, 1); m3.compose(pv, q, sv).multiply(m2.makeTranslation(0.4, 0, 1.6));
         for (const k of DOG) { m4.multiplyMatrices(m3, DLOC[k]); if (k === 'dogTail') m4.multiply(m2.makeRotationY(Math.sin(t * 12 + i) * 0.7)); I[k].setMatrixAt(i, m4); }
