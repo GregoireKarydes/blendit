@@ -182,9 +182,10 @@ export class Game {
   }
 
   // ---------- tuer (une seule touche) ----------
-  onKill(p) {
+  onKill(p, m) {
     if (p.mode !== 'foot' || this.t < p.stuck) return;
-    const v = this.nearestVictim(p, p.x, p.z, MODE.KILL_RANGE + 1.2); if (!v) return;
+    const aimOk = m && typeof m.tx === 'number' && typeof m.tz === 'number' && Math.hypot(m.tx - p.x, m.tz - p.z) < MODE.KILL_RANGE + 1.5;
+    const v = (aimOk && this.nearestVictim(p, m.tx, m.tz, 1.1)) || this.nearestVictim(p, p.x, p.z, MODE.KILL_RANGE + 1.2); if (!v) return;
     const method = p.bomb ? 'bombe' : this.nearWater(v.x, v.z, MODE.PUSH_WATER) ? 'pousser' : 'couteau';
     if (method !== 'bombe' && !this.ready(p, method)) return p.send({ type: 'ev', kind: 'cooldown', a: method, left: r2(p.cd[method] - this.t) });
     if (method !== 'bombe') p.cd[method] = this.t + MODE.KILL[method].cd;
@@ -262,10 +263,11 @@ export class Game {
   }
 
   // ---------- police ----------
-  onArrest(c) {
+  onArrest(c, m) {
     if (c.mode !== 'foot' || this.t < c.stuck) return;
     if (!this.ready(c, 'arrest')) return;
-    const v = this.nearestVictim(c, c.x, c.z, MODE.ARREST_RANGE + 1.2); if (!v || v.kind === 'decoy') return;
+    const aimOk = m && typeof m.tx === 'number' && typeof m.tz === 'number' && Math.hypot(m.tx - c.x, m.tz - c.z) < MODE.ARREST_RANGE + 1.5;
+    const v = (aimOk && this.nearestVictim(c, m.tx, m.tz, 1.1)) || this.nearestVictim(c, c.x, c.z, MODE.ARREST_RANGE + 1.2); if (!v || v.kind === 'decoy') return;
     c.cd.arrest = this.t + 1.5;
     if (v.kind === 'player' && v.o.role === 'voyou') {
       this.addScore(c, MODE.ARREST_PTS); c.stats.arrests++;
@@ -438,7 +440,7 @@ export class Game {
     const x = num(m.x), z = num(m.z); if (x == null || z == null) return;
     if (this.t < p.stuck) return p.send({ type: 'you', mode: 'foot', x: r2(p.x), z: r2(p.z) }); // immobilisé
     if (Math.hypot(x - p.x, z - p.z) > 20) return p.send({ type: 'you', mode: 'foot', x: r2(p.x), z: r2(p.z) });
-    p.ges = ['phone', 'look', 'shoe', 'dance'].includes(m.g) ? m.g : null;
+    p.ges = ['phone', 'look', 'shoe', 'dance', 'wave', 'sit'].includes(m.g) ? m.g : null;
     const dtS = this.t - (p.lastSt || 0); if (dtS > 0.04) { p.spd = (p.spd || 0) * 0.6 + 0.4 * Math.hypot(x - p.x, z - p.z) / dtS; p.lastSt = this.t; if (p.running || p.spd > 2.6) p.ranT = this.t; }
     p.x = x; p.z = z; p.yaw = num(m.yaw) ?? p.yaw;
     if (p.role === 'voyou') {
@@ -452,8 +454,8 @@ export class Game {
   onAct(p, m) {
     if (typeof m.x === 'number' && typeof m.z === 'number' && p.mode === 'foot' && Math.hypot(m.x - p.x, m.z - p.z) < 4 && this.t >= p.stuck) { p.x = m.x; p.z = m.z; }
     const a = m.a;
-    if (a === 'kill' || a === 'knife' || a === 'push' || a === 'bomb') return p.role === 'voyou' ? this.onKill(p) : this.onArrest(p);
-    if (a === 'arrest' && p.role === 'policier') return this.onArrest(p);
+    if (a === 'kill' || a === 'knife' || a === 'push' || a === 'bomb') return p.role === 'voyou' ? this.onKill(p, m) : this.onArrest(p, m);
+    if (a === 'arrest' && p.role === 'policier') return this.onArrest(p, m);
     if (a === 'enter' && p.mode === 'foot' && this.t >= p.stuck) {
       const car = this.cars[m.carId];
       if (!car || car.driver != null || car.sinking || car.wreck || Math.hypot(car.x - p.x, car.z - p.z) > CFG.ENTER_CAR_RANGE + 1) return;

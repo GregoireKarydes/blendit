@@ -147,3 +147,7 @@ Tout le monde est à pied dans la foule, en vue rapprochée. Une seule cible com
 - La Gazette ne s'affiche plus pendant la partie.
 
 Tests : `node tools/test-actions.mjs` (règles du mode), `node tools/simulate.mjs moyen` (partie entre IA).
+
+### Vue à la troisième personne (style GTA)
+
+Caméra derrière l'épaule : clic dans le jeu puis souris pour tourner la caméra (molette : zoom, Échap : libérer la souris). Z Q S D avancent par rapport à la caméra ; sans souris, la caméra se replace derrière le personnage quand il avance. `E` vise la personne devant soi (repère orange « E »). Gestes : 1 téléphone, 2 regarder, 3 lacet, 4 danser, 5 saluer, 6 s'asseoir. Une boussole en haut indique la cible.

@@ -265,3 +265,7 @@ html,body{background:var(--night2)}
 .killcam .kc-badge{background:var(--tape);color:var(--ink);border:3px solid var(--ink)}
 #lobby,#end{background:radial-gradient(120% 100% at 50% 30%,rgba(26,42,143,.85),rgba(43,22,115,.7))}
 .count{background:rgba(26,42,143,.35)}
+.compass{position:absolute;left:50%;top:62px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#170F55;border:3px solid var(--ink);border-radius:16px;box-shadow:0 5px 0 var(--ink);padding:3px 12px 3px 4px;pointer-events:none}
+.compass .cmp-a{width:32px;height:32px;border-radius:50%;background:var(--red);border:3px solid var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;transition:transform .1s}
+.compass .cmp-t{font:400 16px "Lilita One",system-ui,sans-serif;letter-spacing:.04em;color:#fff}
+.compass.near .cmp-a{background:var(--tape);color:var(--ink);animation:blink .6s steps(2) infinite}

@@ -1,6 +1,7 @@
 // Rendu Three.js de la ville, de la foule, des voitures et des effets, à partir des données partagées.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CFG } from '/shared/config.js';
 import { Kf, npcPos, lights, BANDS, rectPos, clearOrbit } from '/shared/city.js';
 import { makeRng } from '/shared/rng.js';
@@ -42,7 +43,9 @@ function put(geo, color, m, ink) {
   const g = nonIdx(geo); g.applyMatrix4(m); g.computeVertexNormals(); (batches[color] || (batches[color] = [])).push(g);
   if (ink) { const o = nonIdx(ink); o.applyMatrix4(m); inks.push(o); }
 }
-function bx(w, h, d, c, x, y, z, ry = 0, ink = true, rz = 0) { put(new THREE.BoxGeometry(w, h, d), c, mx(x, y, z, ry, rz), ink ? new THREE.BoxGeometry(w + T, h + T, d + T) : null); }
+// style jouet : les gros volumes ont des arêtes bien arrondies, comme des pièces en plastique
+const rbox = (w, h, d) => { const m = Math.min(w, h, d); return m > 1.2 ? new RoundedBoxGeometry(w, h, d, 1, Math.min(m * 0.2, 1.4)) : new THREE.BoxGeometry(w, h, d); };
+function bx(w, h, d, c, x, y, z, ry = 0, ink = true, rz = 0) { put(rbox(w, h, d), c, mx(x, y, z, ry, rz), ink ? rbox(w + T, h + T, d + T) : null); }
 function cy(rt, rb, h, seg, c, x, y, z, ink = true) { put(new THREE.CylinderGeometry(rt, rb, h, seg), c, mx(x, y, z), ink ? new THREE.CylinderGeometry(rt + T / 2, rb + T / 2, h + T, seg) : null); }
 function ic(r, c, x, y, z, ink = true) { const m = mx(x, y, z, rnd() * 6); put(new THREE.IcosahedronGeometry(r, 0), c, m, ink ? new THREE.IcosahedronGeometry(r + T / 2, 0) : null); }
 function roof(len, width, c, x, yTop, z, ry) {
@@ -60,7 +63,7 @@ function dmesh(geo, inkGeo, c, parent, x = 0, y = 0, z = 0) {
   const m = new THREE.Mesh(geo, typeof c === 'string' ? toon(c) : c); m.castShadow = true; m.receiveShadow = true; m.position.set(x, y, z);
   if (inkGeo) m.add(new THREE.Mesh(inkGeo, INK)); parent.add(m); return m;
 }
-const dbox = (w, h, d, c, p, x, y, z) => dmesh(new THREE.BoxGeometry(w, h, d), new THREE.BoxGeometry(w + T, h + T, d + T), c, p, x, y, z);
+const dbox = (w, h, d, c, p, x, y, z) => { const m = Math.min(w, h, d), r = m > 0.5 ? Math.min(m * 0.3, 0.5) : 0; return r ? dmesh(new RoundedBoxGeometry(w, h, d, 2, r), new RoundedBoxGeometry(w + T, h + T, d + T, 2, r + T / 2), c, p, x, y, z) : dmesh(new THREE.BoxGeometry(w, h, d), new THREE.BoxGeometry(w + T, h + T, d + T), c, p, x, y, z); };
 
 // ---------- véhicules ----------
 const wheelCache = {};
@@ -80,8 +83,8 @@ export function carModel(type, color, opt = {}) {
     if (type === 'taxi') { dbox(0.9, 0.45, 0.45, '#FFF7AE', g, -0.25, 2.78, 0); dbox(4.52, 0.25, 2.22, '#241b3a', g, 0, 1.3, 0); }
     const piv = new THREE.Group(); piv.position.set(-1.25, 1.52, 0); g.add(piv); dbox(1.0, 0.22, 2.18, color, piv, -0.5, 0, 0); g.userData.lid = piv;
   }
-  const wg = wheelCache[wr] || (wheelCache[wr] = new THREE.CylinderGeometry(wr, wr, 0.42, 10));
-  for (const x of wx) for (const z of [wz, -wz]) { const w = new THREE.Mesh(wg, toon('#1E1B33')); w.rotation.x = Math.PI / 2; w.position.set(x, wr, z); g.add(w); }
+  wr *= 1.22; const wg = wheelCache[wr] || (wheelCache[wr] = new THREE.CylinderGeometry(wr, wr, 0.62, 14)), hub = wheelCache['h' + wr] || (wheelCache['h' + wr] = new THREE.CylinderGeometry(wr * 0.45, wr * 0.45, 0.66, 10));
+  for (const x of wx) for (const z of [wz, -wz]) { const w = new THREE.Mesh(wg, toon('#1E1B33')); w.rotation.x = Math.PI / 2; w.position.set(x, wr, z); w.add(new THREE.Mesh(hub, toon('#F4F1E8'))); g.add(w); }
   for (const z of [0.65, -0.65]) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.5), basic('#FFF7AE')); h.position.set(len / 2 + 0.03, ly, z); g.add(h);
     const r = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.3, 0.5), basic('#E63946')); r.position.set(-len / 2 - 0.03, ly, z); g.add(r);
@@ -845,6 +848,7 @@ export class World {
       if (hidden) { if (!s.wasHidden) { for (const k of [...s.parts, 'legL', 'legR', 'armL', 'armR', 'phone', ...DOG]) I[k].setMatrixAt(i, ZERO); s.wasHidden = true; } return; }
       s.wasHidden = false; s.x = x; s.z = z;
       if (ges === 'look') yaw += Math.sin(t * 2.2 + i) * 0.9; else if (ges === 'shoe') { squash = 0.72; pitch = 0.35; extraY -= 0.25; }
+      else if (ges === 'sit') { extraY -= 0.5; squash = 0.85; }
       else if (ges === 'dance') { const b = t * 7 + i; yaw += Math.sin(b * 0.5) * 1.4; extraY += Math.abs(Math.sin(b)) * 0.55; squash = 1 + Math.sin(b * 2) * 0.08; roll += Math.sin(b * 0.5) * 0.25; moving = true; speed = 3; }
       const l = s.look;
       if (moving) s.ph += dt * speed * 4.4; const bob = moving ? Math.abs(Math.sin(s.ph)) * 0.16 : 0, sw = moving ? Math.sin(s.ph) * 0.65 : 0, sq = moving ? Math.sin(s.ph * 2) * 0.035 : Math.sin(t * 2 + i) * 0.02;
@@ -854,9 +858,9 @@ export class World {
       I.phone.setMatrixAt(i, ges === 'phone' ? m2.multiplyMatrices(mB, LOC.phone) : ZERO);
       I.legL.setMatrixAt(i, m2.multiplyMatrices(mB, legM(0.26, sw)));
       I.legR.setMatrixAt(i, m2.multiplyMatrices(mB, legM(-0.26, -sw)));
-      const up = ges === 'dance' ? Math.PI * 0.8 : speed > 4 ? Math.PI * 0.75 : 0; // bras en l'air quand on danse ou qu'on fuit en panique
+      const up = ges === 'dance' ? Math.PI * 0.8 : speed > 4 ? Math.PI * 0.75 : 0, wave = ges === 'wave' ? Math.PI * 0.85 + Math.sin(t * 9) * 0.35 : 0; // bras en l'air quand on danse ou qu'on fuit en panique
       I.armL.setMatrixAt(i, m2.multiplyMatrices(mB, armM(0.86, -sw * 1.1, -0.35 - up)));
-      I.armR.setMatrixAt(i, m2.multiplyMatrices(mB, armM(-0.86, sw * 1.1, 0.35 + up)));
+      I.armR.setMatrixAt(i, m2.multiplyMatrices(mB, armM(-0.86, sw * 1.1, 0.35 + up + wave)));
       if (l.acc === 5) {
         pv.set(x, 0.3 + Math.abs(Math.sin(s.ph * 1.3)) * 0.22, z); sv.set(1, 1, 1); m3.compose(pv, q, sv).multiply(m2.makeTranslation(0.4, 0, 1.6));
         for (const k of DOG) { m4.multiplyMatrices(m3, DLOC[k]); if (k === 'dogTail') m4.multiply(m2.makeRotationY(Math.sin(t * 12 + i) * 0.7)); I[k].setMatrixAt(i, m4); }
@@ -1137,7 +1141,7 @@ export class World {
     this.sun.target.position.set(focus.x, 0, focus.z); this.sun.position.set(focus.x + o[0], o[1], focus.z + o[2]);
     // brouillard proportionnel à la distance de la caméra : la météo gêne autant le Chasseur que les Voyous
     const d = this.camera.position.distanceTo(new THREE.Vector3(focus.x, 0, focus.z)), k = this.fogK || [1.8, 5];
-    this.fog.near = d * k[0]; this.fog.far = d * k[1]; this.scene.fog = this.fog;
+    this.fog.near = Math.max(d * k[0], 70 * k[0] / 1.8); this.fog.far = Math.max(d * k[1], 190 * k[1] / 5); this.scene.fog = this.fog;
     this.updateWeather(t, focus);
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.2); this.camera.position.x += (Math.random() - 0.5) * this.shake * 1.6; this.camera.position.y += (Math.random() - 0.5) * this.shake * 1.6; }
     this.renderer.render(this.scene, this.camera);
