@@ -33,7 +33,7 @@ export class Game {
     this.houses = [];
     this.bombs = []; this.news = []; this.nextCalmT = 70; this.evIdx = 0;
     this.rec = []; this.recT = 0; this.highlights = []; this.recDead = new Set();
-    this.traps = []; this.decoys = []; this.marks = []; this.did = 1; this.smokes = []; this.cams = []; this.vest = null;
+    this.traps = []; this.decoys = []; this.marks = []; this.did = 1; this.smokes = []; this.cams = []; this.vest = null; this.bodies = [];
     this.crates = this.makeCrates();
     this.players = new Map();
     const aids = [...Array(9000).keys()].map((k) => k + 1000).sort(() => Math.random() - 0.5);
@@ -132,7 +132,7 @@ export class Game {
     }
     if (p) { p.heat = Math.min(CFG.HEAT_MAX, p.heat + Math.min(2, w) + (isKill ? 1 : 0)); p.heatT = this.t; }
     if (wit.length) this.toAll({ type: 'ev', kind: 'witness', ids: wit });
-    if (isKill || w > 0) {
+    if (w > 0) { // sans témoin, personne ne prévient la police
       const r = w === 0 ? 30 : w < 3 ? 18 : 10, a = Math.random() * 6.28, o = Math.random() * r * 0.5;
       this.toHunter({ type: 'ev', kind: 'alert', x: r2(x + Math.cos(a) * o), z: r2(z + Math.sin(a) * o), r, label: label + (w ? ` · ${w} témoin${w > 1 ? 's' : ''}` : '') });
     }
@@ -181,9 +181,15 @@ export class Game {
     return best;
   }
 
+  // il faut rester une seconde au contact (touche maintenue) : on vérifie le début du geste
+  held(p, need) {
+    if (p.bot) return true;
+    const A = p.aim; return !!A && this.t - A.t >= need - 0.2 && Math.hypot(p.x - A.px, p.z - A.pz) < 1.8;
+  }
   // ---------- tuer (une seule touche) ----------
   onKill(p, m) {
-    if (p.mode !== 'foot' || this.t < p.stuck) return;
+    if (p.mode !== 'foot' || this.t < p.stuck || !this.held(p, MODE.HOLD)) return;
+    p.aim = null;
     const aimOk = m && typeof m.tx === 'number' && typeof m.tz === 'number' && Math.hypot(m.tx - p.x, m.tz - p.z) < MODE.KILL_RANGE + 1.5;
     const v = (aimOk && this.nearestVictim(p, m.tx, m.tz, 1.1)) || this.nearestVictim(p, p.x, p.z, MODE.KILL_RANGE + 1.2); if (!v) return;
     const method = p.bomb ? 'bombe' : this.nearWater(v.x, v.z, MODE.PUSH_WATER) ? 'pousser' : 'couteau';
@@ -214,15 +220,20 @@ export class Game {
     if (npc == null || this.dead.has(npc)) return;
     const m = MODE.KILL[method] || MODE.KILL.couteau, isTarget = !!this.target && this.target.id === npc;
     this.dead.add(npc);
-    this.toAll({ type: 'ev', kind: 'kill', npc, method, x: r2(x), z: r2(z), innocent: !isTarget });
-    this.flee(x, z);
+    let w0 = 0; if (p && method === 'couteau') for (const n of this.city.people) { if (n.id === npc || this.dead.has(n.id)) continue; const q = npcPos(n, this.t); if (!q.hidden && Math.abs(q.x - x) < m.noise && Math.abs(q.z - z) < m.noise && Math.hypot(q.x - x, q.z - z) < m.noise) { w0++; break; } }
+    const silent = !!p && method === 'couteau' && w0 === 0;
+    if (p) p.lastKillT = this.t;
+    if (silent) { // personne n'a rien vu : la victime s'affaisse, on ne découvre le corps que plus tard
+      this.toAll({ type: 'ev', kind: 'kill', npc, method, quiet: true, x: r2(x), z: r2(z) });
+      this.bodies.push({ npc, x, z, at: this.t + MODE.DISCOVER });
+    } else { this.toAll({ type: 'ev', kind: 'kill', npc, method, x: r2(x), z: r2(z), innocent: !isTarget }); this.flee(x, z); }
     const q = this.quarter(x, z);
     if (p) {
       const w = this.incident(p, x, z, m.noise, isTarget ? 'Meurtre' : 'Meurtre d’un passant', true, npc);
       if (isTarget) {
-        const fav = this.target.method === method, pts = m.pts * (fav ? MODE.FAVORED_MULT : 1) * (this.act === 4 ? CFG.PANIC_MULT : 1);
+        const fav = this.target.method === method, pts = Math.round(m.pts * (fav ? MODE.FAVORED_MULT : 1) * (this.act === 4 ? CFG.PANIC_MULT : 1) * (silent ? MODE.STEALTH_MULT : 1));
         this.addScore(p, pts); p.stats[method]++;
-        p.send({ type: 'ev', kind: 'points', pts, label: `${m.label}${fav ? ' ×' + MODE.FAVORED_MULT : ''}${this.act === 4 ? ' · PANIQUE ×2' : ''} · cible éliminée`, x: r2(x), z: r2(z), witnesses: w, big: true });
+        p.send({ type: 'ev', kind: 'points', pts, label: `${m.label}${fav ? ' ×' + MODE.FAVORED_MULT : ''}${silent ? ' · DISCRET ×' + MODE.STEALTH_MULT : ''}${this.act === 4 ? ' · PANIQUE ×2' : ''} · cible éliminée`, x: r2(x), z: r2(z), witnesses: w, big: true });
         for (const o of this.voyous()) if (o !== p && !o.down && Math.hypot(o.x - x, o.z - z) < 30) o.send({ type: 'ev', kind: 'tooLate', x: r2(x), z: r2(z), rival: true, text: `TROP TARD ! ${p.name} a eu la cible avant toi.` });
         this.highlight(x, z, method, `${p.name} : ${m.label}`, 3 + pts / 20);
         this.pushNews(headline(method, { q }), undefined, { x, z, kind: method });
@@ -264,7 +275,8 @@ export class Game {
 
   // ---------- police ----------
   onArrest(c, m) {
-    if (c.mode !== 'foot' || this.t < c.stuck) return;
+    if (c.mode !== 'foot' || this.t < c.stuck || !this.held(c, MODE.FRISK_HOLD)) return;
+    c.aim = null;
     if (!this.ready(c, 'arrest')) return;
     const aimOk = m && typeof m.tx === 'number' && typeof m.tz === 'number' && Math.hypot(m.tx - c.x, m.tz - c.z) < MODE.ARREST_RANGE + 1.5;
     const v = (aimOk && this.nearestVictim(c, m.tx, m.tz, 1.1)) || this.nearestVictim(c, c.x, c.z, MODE.ARREST_RANGE + 1.2); if (!v || v.kind === 'decoy') return;
@@ -277,11 +289,11 @@ export class Game {
       return this.down(v.o, c, 'arrest', v.x, v.z, true);
     }
     if (v.kind === 'player') return c.send({ type: 'ev', kind: 'feed', text: 'C’est un collègue !' });
-    // bavure : on a menotté un passant innocent
-    this.addScore(c, -MODE.BAVURE_PTS); c.stats.bavures++; c.stuck = this.t + MODE.BAVURE_STUN;
-    this.toAll({ type: 'ev', kind: 'bavure', npc: v.id, x: r2(v.x), z: r2(v.z), text: `Bavure ! ${c.name} a menotté un passant innocent` });
-    c.send({ type: 'ev', kind: 'points', pts: -MODE.BAVURE_PTS, label: `Bavure ! Bloqué ${MODE.BAVURE_STUN} s`, x: r2(v.x), z: r2(v.z), big: true });
-    c.send({ type: 'stuck', for: MODE.BAVURE_STUN });
+    // fouille ratée : un passant innocent râle, le policier perd du temps (et se fait remarquer)
+    c.stats.bavures++; c.stuck = this.t + MODE.FRISK_STUN;
+    this.toAll({ type: 'ev', kind: 'frisk', npc: v.id, x: r2(v.x), z: r2(v.z) });
+    c.send({ type: 'ev', kind: 'points', pts: 0, label: `Innocent ! Il râle, tu perds ${MODE.FRISK_STUN} s`, x: r2(v.x), z: r2(v.z) });
+    c.send({ type: 'stuck', for: MODE.FRISK_STUN, why: 'frisk' });
     this.highlight(v.x, v.z, 'bavure', `${c.name} arrête un innocent`, 2.5); this.pushNews(headline('bavure', { q: this.quarter(v.x, v.z) }), 3);
   }
   onVoyouTool(p, m) {
@@ -446,6 +458,8 @@ export class Game {
     p.x = x; p.z = z; p.yaw = num(m.yaw) ?? p.yaw;
     if (p.role === 'voyou') {
       if (p.running && this.t - (p.camRunT || -99) > 6 && this.suspicious(p, x, z, 'quelqu’un court')) p.camRunT = this.t;
+      // courir juste après un meurtre : la police voit qui s'enfuit
+      if (p.running && p.lastKillT != null && this.t - p.lastKillT < MODE.RUN_AFTER && p.ranAfter !== p.lastKillT) { p.ranAfter = p.lastKillT; this.mark(p, 4); this.toHunter({ type: 'ev', kind: 'alert', x: r2(x), z: r2(z), r: 4, label: 'Quelqu’un s’enfuit en courant !' }); }
       // ramasser une bombe en passant sur une caisse
       if (!p.bomb) for (const c of this.crates) if (this.t >= c.backAt && Math.hypot(c.x - x, c.z - z) < MODE.CRATE_RANGE) { p.bomb = true; c.backAt = this.t + MODE.CRATE_RESPAWN; p.send({ type: 'ev', kind: 'pickup', text: 'Bombe ramassée ! E sur quelqu’un pour la coller' }); break; }
       // piège de police
@@ -455,6 +469,7 @@ export class Game {
   onAct(p, m) {
     if (typeof m.x === 'number' && typeof m.z === 'number' && p.mode === 'foot' && Math.hypot(m.x - p.x, m.z - p.z) < 4 && this.t >= p.stuck) { p.x = m.x; p.z = m.z; }
     const a = m.a;
+    if (a === 'aim') { p.aim = { t: this.t, px: p.x, pz: p.z }; return; }
     if (a === 'kill' || a === 'knife' || a === 'push' || a === 'bomb') return p.role === 'voyou' ? this.onKill(p, m) : this.onArrest(p, m);
     if (a === 'arrest' && p.role === 'policier') return this.onArrest(p, m);
     if (a === 'enter' && p.mode === 'foot' && this.t >= p.stuck) {
@@ -489,6 +504,11 @@ export class Game {
       if (!this.target && this.t >= this.nextTargetT) this.newTarget();
       if (this.target && this.dead.has(this.target.id)) this.targetDown(null, null);
       this.tickDecoys(dt);
+      for (const b of this.bodies.filter((b) => this.t >= b.at)) { // un passant découvre le corps
+        this.toAll({ type: 'ev', kind: 'discover', npc: b.npc, x: r2(b.x), z: r2(b.z) }); this.flee(b.x, b.z);
+        this.toHunter({ type: 'ev', kind: 'alert', x: r2(b.x), z: r2(b.z), r: 8, label: 'Corps découvert' });
+      }
+      this.bodies = this.bodies.filter((b) => this.t < b.at);
       this.tickWorld();
       for (const p of this.all()) {
         if (p.down && this.t >= p.down.until) this.respawn(p);

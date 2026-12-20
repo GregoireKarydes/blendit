@@ -128,6 +128,7 @@ export const MODE = {
   DECOY_EVERY: 40, DECOY_TIME: 30, // leurre : un sosie de la cible ; le Voyou qui l'attaque est pris
   FLAIR_EVERY: 25, FLAIR_RADIUS: 22, FLAIR_TIME: 5, // flair : les Voyous « chauds » ou pressés autour se trahissent
   MARK_TIME: 6, DENOUNCE_EVERY: 60, POLICE_FROM: 6,
+  HOLD: 1, FRISK_HOLD: 1.5, FRISK_STUN: 3, DISCOVER: 6, STEALTH_MULT: 1.5, RUN_AFTER: 5,
   SMOKE_EVERY: 30, SMOKE_TIME: 8, SMOKE_R: 6, OUTFIT_EVERY: 45, OUTFIT_TIME: 1.5,
   CAM_MAX: 2, CAM_EVERY: 15, CAM_R: 12, VEST_EVERY: 40, VEST_RANGE: 5, VEST_STUN: 2.5, // 2 policiers à partir de 6 joueurs
 };

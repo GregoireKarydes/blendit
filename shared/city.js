@@ -313,8 +313,24 @@ export const crowdT = (p, t) => (p.W && t > p.W.at ? t + (t - p.W.at) * CFG.PANI
 // Fuite après un meurtre : la personne court (son temps accélère) dans le sens qui l'éloigne du drame.
 export const FLEE = { RUN: 3.4, DUR: 5, R: 24 };
 const fleeK = (p, t) => { let k = 0, run = false; for (const f of p.F) { const u = t - f.t0; if (u <= 0) continue; k += f.s * (FLEE.RUN - 1) * Math.min(u, FLEE.DUR); if (u < FLEE.DUR) run = f; } return [k, run]; };
+// Quelques passants « bizarres » bougent comme des joueurs : petits sprints, demi-tours soudains.
+// Ainsi, courir ou faire demi-tour ne prouve plus qu'on est un joueur.
+const QUIRK = { RUN: 1.8, LEN: 2.2 };
+function quirk(p, t) {
+  if (p.kind !== 'loop' && p.kind !== 'quay') return null;
+  if (p.id % 6 !== 1) return null;
+  const P = 24 + (p.id % 13) * 2, u0 = t + (p.id * 7.3) % P, b = Math.floor(u0 / P), u = u0 - b * P;
+  const sum = b - 2 * Math.floor(b / 3), sign = b % 3 === 2 ? -1 : 1;
+  const k = sum * QUIRK.RUN * QUIRK.LEN + sign * QUIRK.RUN * Math.min(u, QUIRK.LEN);
+  return { k, run: u < QUIRK.LEN, back: u < QUIRK.LEN && sign < 0 };
+}
 export function npcPos(p, t) {
-  if (!p.F) return npcPos0(p, t);
+  const Q = quirk(p, t);
+  if (Q) { const q = npcPosF(p, t, Q.k); if (Q.run && !q.hidden) { q.moving = true; q.run = true; q.ges = null; if (Q.back) q.yaw += Math.PI; } return q; }
+  return npcPosF(p, t);
+}
+function npcPosF(p, t, extra = 0) {
+  if (!p.F) return npcPos0(p, t + extra);
   const [k, run] = fleeK(p, t), fix = p.kind !== 'loop' && p.kind !== 'jog' && p.kind !== 'tour' && p.kind !== 'quay';
   if (fix) { // les passants immobiles partent en courant puis restent là où ils se sont réfugiés
     const q = npcPos0(p, t); let ox = 0, oz = 0;
@@ -322,7 +338,7 @@ export function npcPos(p, t) {
     q.x += ox; q.z += oz; if (run) { q.moving = true; q.run = true; q.ges = null; q.yaw = Math.atan2(-run.az, run.ax); }
     return q;
   }
-  const q = npcPos0(p, t + k);
+  const q = npcPos0(p, t + k + extra);
   if (run) { q.moving = true; q.run = true; q.ges = null; if (run.s < 0) q.yaw += Math.PI; }
   return q;
 }

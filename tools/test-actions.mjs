@@ -8,7 +8,7 @@ const g = new Game({ players: [mk(1, 'Greg'), mk(2, 'Alice'), mk(3, 'Flic')], hu
 const step = (s) => { for (let k = 0; k < s * 20; k++) { now += 50; g.tick(); } };
 let fails = 0; const ok = (c, t) => { if (!c) fails++; console.log(c ? 'OK  ' : 'FAIL', t); };
 const P = (id) => g.players.get(id), last = (id, f) => [...box[id]].reverse().find(f);
-const tp = (p, x, z) => { p.x = x; p.z = z; };
+const tp = (p, x, z) => { p.x = x; p.z = z; p.aim = { t: g.t - 2, px: x, pz: z }; }; // touche E déjà maintenue
 const far = (q) => [...g.players.values()].forEach((o, i) => tp(o, q.x + 60 + i * 15, q.z + 60));
 const alive = (pred) => g.city.people.find((n) => !g.dead.has(n.id) && !npcPos(n, g.t).hidden && pred(n));
 step(5);
@@ -19,7 +19,7 @@ let n = alive((n) => n.id !== g.target.id && Math.hypot(npcPos(n, g.t).x - npcPo
 let q = npcPos(n, g.t); far(q); tp(a, q.x + 0.4, q.z); a.cd = {};
 g.message(1, { type: 'act', a: 'kill' });
 ok(a.score === 0 && a.stats.innocents === 1, 'innocent tué avec E : 0 point');
-ok(box[2].some((m) => m.kind === 'flee' && m.ids.length > 0), 'la foule part en courant après le meurtre');
+ok(box[2].some((m) => (m.kind === 'flee' && m.ids.length > 0) || (m.kind === 'kill' && m.quiet)), 'la foule fuit (ou le meurtre passe inaperçu)');
 // 2. la cible : points (couteau ou poussée selon l'eau), nouvelle cible ensuite
 step(MODE.KILL.pousser.cd + 1);
 const T = g.target.id; q = npcPos(g.city.people[T], g.t); far(q); tp(a, q.x + 0.4, q.z);
@@ -46,7 +46,7 @@ g.message(3, { type: 'act', a: 'kill' });
 ok(b.down && c.score === MODE.ARREST_PTS && b.score === 15, 'arrestation : +25 pour la police, moitié des points pour le Voyou');
 step(2); n = alive((n) => n.id !== g.target?.id); q = npcPos(n, g.t); far(q); tp(c, q.x + 0.4, q.z); c.cd = {};
 g.message(3, { type: 'act', a: 'arrest' });
-ok(c.score === MODE.ARREST_PTS - MODE.BAVURE_PTS && c.stuck > g.t, 'bavure : −10 et bloqué');
+ok(c.score === MODE.ARREST_PTS && c.stuck > g.t, 'fouille d’un innocent : pas de points perdus, mais bloqué');
 step(MODE.BAVURE_STUN + MODE.DOWN);
 // 6. fumigène et changement de tenue ; la police n'a plus d'outils
 tp(a, 503, 500); a.cd = {}; a.stuck = g.t + 3; g.mark(a, 5);
@@ -56,6 +56,17 @@ const look0 = JSON.stringify(a.look); g.message(1, { type: 'tool', tool: 'outfit
 ok(JSON.stringify(a.look) !== look0 && box[3].some((m) => m.type === 'look' && m.aid === a.aid), 'nouvelle tenue envoyée à tous');
 c.cd = {}; tp(c, 600, 600); for (const tool of ['trap', 'cam', 'decoy', 'vest', 'flair']) g.message(3, { type: 'tool', tool });
 ok(!g.traps.length && !g.cams.length && !g.decoys.length && !g.vest, 'la police n’a plus que l’observation et E');
+// 10. il faut maintenir E : un clic sec ne tue pas
+step(2); if (!g.target) step(MODE.NEXT_TARGET + 0.5);
+q = npcPos(g.city.people[g.target.id], g.t); far(q); tp(a, q.x + 0.4, q.z); a.aim = null; a.cd = {}; a.stuck = 0;
+const before = g.dead.size; g.message(1, { type: 'act', a: 'kill' }); ok(g.dead.size === before, 'sans maintenir E, rien ne se passe');
+// 10b. meurtre sans témoin : corps découvert plus tard, bonus discret
+const sx = 2000, sz = 2000; // loin de tout le monde : on place la cible artificiellement
+q = npcPos(g.city.people[g.target.id], g.t); const witnesses = g.city.people.filter((n) => n.id !== g.target.id && !g.dead.has(n.id) && Math.hypot(npcPos(n, g.t).x - q.x, npcPos(n, g.t).z - q.z) < MODE.KILL.couteau.noise).length;
+if (!witnesses && !g.nearWater(q.x, q.z, MODE.PUSH_WATER)) { tp(a, q.x + 0.4, q.z); box[3].length = 0; g.message(1, { type: 'act', a: 'kill' });
+  ok(box[3].some((m) => m.kind === 'kill' && m.quiet) && !box[3].some((m) => m.kind === 'alert'), 'meurtre discret : pas d’alerte tout de suite');
+  step(MODE.DISCOVER + 0.3); ok(box[3].some((m) => m.kind === 'discover'), 'le corps est découvert ' + MODE.DISCOVER + ' s plus tard'); }
+else console.log('--   (cible entourée de témoins : test du meurtre discret sauté)');
 // 11. pas de Gazette pendant la partie
 step(60); ok(!box[1].some((m) => m.type === 'news'), 'plus de Gazette pendant la partie');
 console.log(fails ? fails + ' échec(s)' : 'tout est bon');

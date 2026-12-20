@@ -118,6 +118,7 @@ export class Play {
         A.play(m.pts > 0 ? (m.big ? 'bigcoin' : 'coin') : m.pts < 0 ? 'bad' : 'click'); this.pops.push({ x: m.x, z: m.z, text: (m.pts > 0 ? '+' + m.pts + ' · ' : m.pts < 0 ? m.pts + ' · ' : '') + m.label, until: this.t + 2.6, t0: this.t, big: m.big, bad: m.pts < 0 });
         this.addFeed((m.pts ? (m.pts > 0 ? '+' : '') + m.pts + ' · ' : '') + m.label); break;
       case 'kill': {
+        if (m.quiet) { this.dead.add(m.npc); w.slump(m.npc); break; }
         this.dead.add(m.npc); w.kill(m.npc, m.method, m.x, m.z); (this.deathT = this.deathT || new Map()).set(m.npc, this.t);
         const snd = { couteau: 'paf', ecraser: 'splat', pousser: 'plouf' }[m.method];
         if (snd) setTimeout(() => A.play(snd, m.x, m.z), m.method === 'pousser' ? 600 : 0);
@@ -133,6 +134,9 @@ export class Play {
         break;
       case 'boom': A.play('boom', m.x, m.z, 1.2); w.explosion(m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: sfx('bombe'), until: this.t + 2, t0: this.t, bg: '#FF9F1C', big: true, comic: true }); break;
       case 'splash': w.splash(m.x, m.z); break;
+      case 'discover': w.unslump(m.npc); A.play('gasp', m.x, m.z); A.play('ghost', m.x, m.z, 0.8);
+        this.pops.push({ x: m.x, z: m.z, text: 'UN MORT !!!', until: this.t + 2.4, t0: this.t, bg: '#FFF6E6', big: true, comic: true }); this.addFeed('Un passant découvre un corps', 'alert'); break;
+      case 'frisk': A.play('bad', m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: ['HÉ ! LÂCHEZ-MOI !', 'J’AI RIEN FAIT !', 'MAIS ÇA VA PAS ?!'][Math.floor(Math.random() * 3)], until: this.t + 2, t0: this.t, bg: '#FFF6E6', big: true, comic: true }); break;
       case 'smash': { const p = w.breakBarrier(m.b, this.t); if (p) { A.play('splat', p.x, p.z, 0.8); this.pops.push({ x: p.x, z: p.z, text: 'CRAC !', until: this.t + 1.4, t0: this.t, bg: '#FFD600', big: true, comic: true }); } break; }
       case 'smoke': A.play('whoosh', m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: 'PSCHHHH !', until: this.t + 1.6, t0: this.t, bg: '#E4E1EA', big: true, comic: true }); break;
       case 'pickup': A.play('coin'); this.flash(m.text, 'info'); break;
@@ -166,7 +170,7 @@ export class Play {
   bind() {
     this.onKey = (e) => {
       if (e.target.tagName === 'INPUT') return;
-      const k = e.code; if (e.type === 'keydown') { if (!e.repeat) this.keyDown(k); this.keys.add(k); } else this.keys.delete(k);
+      const k = e.code; if (e.type === 'keydown') { if (!e.repeat) this.keyDown(k); this.keys.add(k); } else { this.keys.delete(k); if (k === 'KeyE') this.holdE = null; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F1'].includes(k)) e.preventDefault();
     };
     addEventListener('keydown', this.onKey); addEventListener('keyup', this.onKey);
@@ -176,11 +180,11 @@ export class Play {
   helpHtml() {
     const row = (k, t) => `<div class="hk"><span class="keys">${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`;
     const common = [row('Z Q S D', 'Marcher (ou les flèches)'), row('Maj', 'Courir : rapide mais suspect'), row('1 2 3', 'Gestes de passant : téléphoner, regarder autour, refaire son lacet'), row('4 5 6', 'Danser, saluer, s’asseoir'), row('H', 'Siffler ou klaxonner'), row('V', 'Micro de proximité'), row('M', 'Son'), row('Tab', 'Cette aide')];
-    const voyou = [row('E', 'LA touche pour tuer : couteau, pousser à l’eau si c’est à côté, bombe si tu en portes une. Aussi : voler une voiture'), row('F', `Fumigène : nuage épais, te libère d’un piège (recharge ${MODE.SMOKE_EVERY} s)`), row('G', `Changer de tenue : la police ne te reconnaît plus (recharge ${MODE.OUTFIT_EVERY} s)`), row('Espace', 'Sauter de la voiture'), ...common];
-    const police = [row('E', 'Arrêter la personne devant toi (si c’est un innocent : bavure, −10 et bloqué)'), ...common];
+    const voyou = [row('E', 'MAINTENIR 1 s au contact pour tuer : couteau, pousser à l’eau si c’est à côté, bombe si tu en portes une. Sans témoin : ×1,5 et le corps n’est découvert que 6 s plus tard. E court : voler une voiture'), row('R', 'Faire le passant : lécher une vitrine, téléphoner, refaire ses lacets'), row('F', `Fumigène : nuage épais, te libère d’un piège (recharge ${MODE.SMOKE_EVERY} s)`), row('G', `Changer de tenue : la police ne te reconnaît plus (recharge ${MODE.OUTFIT_EVERY} s)`), row('Espace', 'Sauter de la voiture'), ...common];
+    const police = [row('E', `MAINTENIR ${MODE.FRISK_HOLD} s : fouiller la personne devant toi. Voyou : arrêté. Innocent : il râle et tu perds ${MODE.FRISK_STUN} s`), row('R', 'Faire le passant'), ...common];
     const tips = this.cop
       ? ['Tu ressembles à un passant : les Voyous ne savent pas qui tu es… mais ils peuvent te tuer.', 'Toi seul sais exactement qui est la CIBLE : les Voyous n’ont que des indices. Reste près d’elle et observe qui la cherche.', 'Celui qui court, sort de la foule ou fonce vers la cible est suspect.', 'Une erreur coûte cher : bavure = −10 points et bloqué 5 s.']
-      : ['Tous les Voyous visent la même CIBLE. La boussole t’y mène, mais une fois dans la zone, à toi de la reconnaître grâce aux indices.', 'Tuer un innocent ne rapporte rien et attire la police.', `Méthode bonus ×${MODE.FAVORED_MULT} affichée en haut. Caisses rouges = bombes à ramasser.`, 'Tu peux tuer les autres Voyous et les policiers infiltrés : +30. Mais un passant innocent : 0.', 'Mourir ou se faire arrêter = retour en jeu 8 s plus tard avec la moitié de tes points.', 'Après un meurtre, la foule détale : profites-en pour courir sans te faire remarquer.'];
+      : ['Tous les Voyous visent la même CIBLE. La boussole t’y mène, mais une fois dans la zone, à toi de la reconnaître grâce aux indices.', 'Tuer un innocent ne rapporte rien. Courir juste après un meurtre te trahit auprès de la police.', 'Certains passants courent ou font demi-tour sans raison : la police ne peut pas se fier qu’à ça.', `Méthode bonus ×${MODE.FAVORED_MULT} affichée en haut. Caisses rouges = bombes à ramasser.`, 'Tu peux tuer les autres Voyous et les policiers infiltrés : +30. Mais un passant innocent : 0.', 'Mourir ou se faire arrêter = retour en jeu 8 s plus tard avec la moitié de tes points.', 'Après un meurtre, la foule détale : profites-en pour courir sans te faire remarquer.'];
     const S = this.snap;
     const rank = S ? `<div class="help-s">CLASSEMENT</div>${S.scores.map((x, i) => `<div class="rk ${x[2] ? 'out' : ''}"><span>${i + 1}. ${esc(x[0])}${x[3] ? ' <i>(police)</i>' : ''}</span><b>${x[1]}</b></div>`).join('')}` : '';
     const c = this.contract;
@@ -196,10 +200,30 @@ export class Play {
     if (k === 'KeyE') this.doMain();
     const tool = TOOLS[this.role].find((x) => x.code === k); if (tool && this.mode === 'foot') this.send({ type: 'tool', tool: tool.tool });
     if (k === 'KeyH') this.send({ type: 'act', a: 'honk' });
+    if (k === 'KeyR' && this.mode === 'foot') this.routine();
     const G = { Digit1: 'phone', Digit2: 'look', Digit3: 'shoe', Digit4: 'dance', Digit5: 'wave', Digit6: 'sit' }[k]; if (G && this.mode === 'foot') this.ges = this.ges === G ? null : G;
     if (k === 'Space' && this.mode === 'car') this.send({ type: 'act', a: Math.abs(this.car.speed) > 3 ? 'jump' : 'exit' });
   }
-  doMain() { const a = this.main; if (a && !a.off) this.send({ type: 'act', a: a.a, carId: a.carId, x: this.x, z: this.z, tx: this.aim?.x, tz: this.aim?.z }); }
+  // E : instantané pour la voiture ; pour tuer ou fouiller, il faut maintenir la touche au contact
+  // R : faire comme un passant selon l'endroit (vitrine si on longe un immeuble, téléphone sinon)
+  routine() {
+    if (this.ges) { this.ges = null; return; }
+    for (let a = 0; a < 8; a++) { const ang = a * Math.PI / 4, x = this.x + Math.cos(ang) * 1.8, z = this.z - Math.sin(ang) * 1.8; if (walkBlocked(this.city, x, z)) { this.yaw = ang; this.ges = 'look'; this.flash('Tu lèches les vitrines…', 'info'); return; } }
+    this.ges = Math.random() < 0.5 ? 'phone' : 'shoe'; this.flash(this.ges === 'phone' ? 'Tu fais semblant de téléphoner…' : 'Tu refais tes lacets…', 'info');
+  }
+  doMain() {
+    const a = this.main; if (!a || a.off) return;
+    if (a.a === 'enter' || a.a === 'exit') return this.send({ type: 'act', a: a.a, carId: a.carId, x: this.x, z: this.z });
+    this.holdE = { t0: this.t, a: a.a, need: a.a === 'arrest' ? MODE.FRISK_HOLD : MODE.HOLD, aim: this.aim ? { ...this.aim } : null };
+    this.send({ type: 'act', a: 'aim' });
+  }
+  tickHold(t) {
+    const H = this.holdE; if (!H) return;
+    const a = this.main;
+    if (!a || a.a !== H.a || a.off || !this.aim || (H.aim && Math.hypot(this.aim.x - H.aim.x, this.aim.z - H.aim.z) > 2.5)) { this.holdE = null; return; }
+    H.aim = { ...this.aim }; H.k = Math.min(1, (t - H.t0) / H.need);
+    if (H.k >= 1) { this.send({ type: 'act', a: H.a, x: this.x, z: this.z, tx: this.aim.x, tz: this.aim.z }); this.holdE = null; }
+  }
 
   // ---------- boucle ----------
   loop(now) {
@@ -243,7 +267,7 @@ export class Play {
   update(dt, t) {
     const w = this.world, S = this.snap, down = (this.downUntil > 0 && this.downUntil > t);
     if (this.kc && this.updateKillCam(dt)) return;
-    if (t >= 0 && !down) this.control(dt, t);
+    if (t >= 0 && !down) { this.control(dt, t); this.tickHold(t); }
     // personnages des autres joueurs (ils ressemblent à des passants)
     const chars = [];
     for (const [aid, r] of this.remote) {
@@ -353,13 +377,14 @@ export class Play {
     for (const c of this.world.charPos) if (c.kind === 'npc' || c.kind === 'aid') { if (tq && c.kind === 'npc' && c.id === this.contract.target) continue; consider(c.x, c.z, { target: false, decoy: typeof c.id === 'string' }); }
     this.aim = v;
     if (v && v.decoy) v.target = true; // un leurre ressemble à la cible
-    if (v && this.cop) this.main = { a: 'arrest', label: v.target ? 'C’est la cible ! (ne l’arrête pas)' : 'Arrêter cette personne', sub: 'Voyou : +' + MODE.ARREST_PTS + ' · innocent : bavure −' + MODE.BAVURE_PTS, off: v.target || cd.arrest > 0 };
+    if (v && this.cop) this.main = { a: 'arrest', label: v.target ? 'C’est la cible ! (ne la fouille pas)' : 'Maintenir E : fouiller', sub: `Voyou : arrêté, +${MODE.ARREST_PTS} · innocent : il râle, tu perds ${MODE.FRISK_STUN} s`, off: v.target || cd.arrest > 0 };
     else if (v) {
       const water = (() => { for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; for (const d of [MODE.PUSH_WATER * 0.5, MODE.PUSH_WATER]) if (isWater(this.city, v.x + Math.cos(a) * d, v.z + Math.sin(a) * d)) return true; } return false; })();
       const meth = S.me?.bomb ? 'bombe' : water ? 'pousser' : 'couteau', m = MODE.KILL[meth], fav = this.contract?.method === meth;
       const lbl = { bombe: 'Coller la bombe', pousser: 'Pousser à l’eau', couteau: 'Couteau' }[meth];
-      this.main = { a: 'kill', label: `${lbl} sur cette personne`, sub: `Si c’est la cible : ${m.pts * (fav ? MODE.FAVORED_MULT : 1)} pts${meth === 'bombe' ? ` · BOUM dans ${MODE.STICKY} s` : ''} · un innocent : 0`, off: meth !== 'bombe' && cd[meth] > 0 };
+      this.main = { a: 'kill', label: `Maintenir E : ${lbl.toLowerCase()}`, sub: `Cible : ${m.pts * (fav ? MODE.FAVORED_MULT : 1)} pts${meth === 'couteau' ? ` (×${MODE.STEALTH_MULT} si personne ne voit)` : ''}${meth === 'bombe' ? ` · BOUM dans ${MODE.STICKY} s` : ''} · innocent : 0`, off: meth !== 'bombe' && cd[meth] > 0 };
     } else {
+      this.holdE = null;
       const car = S.cars.filter((c) => c[5] === 0 && c[6] < 0 && !c[8]).map((c) => ({ c, d: Math.hypot(c[1] - this.x, c[2] - this.z) })).filter((o) => o.d < CFG.ENTER_CAR_RANGE).sort((a, b) => a.d - b.d)[0];
       if (car) this.main = { a: 'enter', carId: car.c[0], label: 'Prendre la voiture', sub: this.cop ? '' : 'Pour écraser la cible (' + MODE.KILL.ecraser.pts + ' pts)' };
     }
@@ -378,7 +403,7 @@ export class Play {
       const k = Math.ceil(left * (left < 3 ? 2 : 1)); if (this.bombBeep.get(ty + ':' + id) !== k) { this.bombBeep.set(ty + ':' + id, k); A.play('beep', q.x, q.z, 0.7); }
     }
     if (this.cop && S?.marks) { const set = new Set(S.marks); for (const c of chars) if (set.has(c.aid)) L.push({ x: c.x, y: 5.4, z: c.z, text: 'SUSPECT', bg: '#3A86FF', fg: '#fff' }); }
-    if (this.aim && this.main && !this.main.off) L.push({ x: this.aim.x, y: 5.3, z: this.aim.z, text: 'E', bg: '#FF7A1A', fg: '#fff', big: true });
+    if (this.aim && this.main && !this.main.off) { const k = this.holdE?.k || 0, n = Math.round(k * 5); L.push({ x: this.aim.x, y: 5.3, z: this.aim.z, text: k > 0 ? '▰'.repeat(n) + '▱'.repeat(5 - n) : 'E', bg: k > 0 ? '#2FE08C' : '#FF7A1A', fg: '#fff', big: true }); }
     if (S?.me?.bomb && !(this.downUntil > 0 && this.downUntil > t)) L.push({ x: this.x, y: 5.6, z: this.z, text: 'BOMBE', bg: '#FF9F1C' });
     this.wit = this.wit.filter((w) => w.until > t);
     for (const w of this.wit) { if (this.dead.has(w.id)) continue; const q = npcPos(this.city.people[w.id], t); if (Math.hypot(q.x - this.x, q.z - this.z) < 60) L.push({ x: q.x, y: 4.6, z: q.z, text: '!', bg: '#FFD23F' }); }

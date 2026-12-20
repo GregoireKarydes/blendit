@@ -146,7 +146,7 @@ export class World {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.05;
     this.scene.add(this.sun, this.sun.target);
     this.labelsEl = document.createElement('div'); this.labelsEl.className = 'labels'; container.appendChild(this.labelsEl);
-    this.pool = []; this.fx = []; this.rings = []; this.carMeshes = new Map(); this.toolKey = ''; this.dying = new Map(); this.hops = new Map(); this.shake = 0;
+    this.pool = []; this.fx = []; this.rings = []; this.carMeshes = new Map(); this.toolKey = ''; this.dying = new Map(); this.slumped = new Map(); this.hops = new Map(); this.shake = 0;
     this.resize(); addEventListener('resize', () => this.resize());
   }
   resize() {
@@ -867,6 +867,8 @@ export class World {
     for (let i = 0; i < people.length; i++) {
       const p = people[i];
       const pos = npcPos(p, Math.max(0, t));
+      const Sl = this.slumped.get(p.id);
+      if (Sl) { const k = Math.min(1, (now - Sl.t0) * 1.2); write(i, Sl.x, Sl.z, Sl.yaw, false, 0, false, -0.25 * k, 0, 1, k * Math.PI / 2 * 0.95); continue; } // meurtre discret : la victime s'affaisse sans bruit
       const D = this.dying.get(p.id);
       if (D && now - D.t0 < 2.2) { // mort cartoon très exagérée : vols planés, rebonds, vrilles, crêpe
         const k = (now - D.t0) / 2.2, m = D.method;
@@ -1003,6 +1005,8 @@ export class World {
     if (method === 'pousser' || method === 'plongeon') setTimeout(() => this.splash(endX, endZ), method === 'pousser' ? 1100 : 0);
     else if (method === 'couteau' || method === 'ecraser') this.poof(q.x || x, q.z || z);
   }
+  slump(npc) { const p = this.city.people[npc]; if (!p) return; const q = npcPos(p, Math.max(0, this.lastT || 0)); this.slumped.set(npc, { x: q.x, z: q.z, yaw: q.yaw || 0, t0: performance.now() / 1000 }); }
+  unslump(npc) { const S = this.slumped.get(npc); this.slumped.delete(npc); if (S) { this.ghost(S.x, S.z); this.stars(S.x, S.z); } }
   // petites étoiles qui tournent, comme dans les dessins animés
   stars(x, z) {
     const g = new THREE.Group(); g.position.set(x, 1.6, z); G.add(g);
