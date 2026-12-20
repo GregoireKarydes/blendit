@@ -27,8 +27,8 @@ Puis ouvrir <http://localhost:3000>, choisir un pseudo et **Créer une partie**.
 |---|---|---|
 | Se déplacer | ZQSD / WASD / flèches | Glisser la carte, ZQSD, molette pour zoomer |
 | Courir (suspect !) | Maj | |
-| Action principale | E (couteau, kidnapper, voler une voiture, descendre) | Clic : sélectionner un personnage |
-| Action secondaire | F | Barre du bas : caméras, contrôles de police |
+| Actions (affichées à l'écran selon ce qui est à portée) | E, F, R, C : couteau, pousser à l'eau, kidnapper, voler, bombe, incendie, se cacher, sortir | Clic : sélectionner un personnage |
+| Outils | | Barre du bas : caméras, contrôles de police |
 | Sauter de la voiture en marche | Espace | |
 
 ### Options du serveur
@@ -38,6 +38,12 @@ Puis ouvrir <http://localhost:3000>, choisir un pseudo et **Créer une partie**.
 | `PORT` | Port d'écoute (3000 par défaut) |
 | `LOCAL_THREE=1` | Sert Three.js depuis `node_modules` au lieu du CDN (jeu hors ligne) |
 | `BLENDIT_FAST=1` | Intervalles raccourcis pour tester (indices, dénonciation) |
+| `BLENDIT_PRACTICE=75` | Avec `BLENDIT_FAST`, durée de l'entraînement en secondes (pour voir vite le replay de fin) |
+
+### Tests
+
+- `node tools/test-actions.mjs` : vérifie les actions (innocent à 0 point, recharges, bombe, incendie, poussée, cachette et alarme)
+- `node tools/simulate.mjs [facile|moyen|fort]` : partie complète entre IA en accéléré, avec la Gazette
 
 ### Déployer en ligne
 

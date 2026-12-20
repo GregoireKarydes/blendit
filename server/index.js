@@ -8,7 +8,7 @@ import { Room } from './room.js';
 import { CFG } from '../shared/config.js';
 
 // Mode test : intervalles raccourcis (BLENDIT_FAST=1).
-if (process.env.BLENDIT_FAST) Object.assign(CFG, { CLUE_EVERY: 6, DENOUNCE_EVERY: 12, CONTRACT_COOLDOWN: 3 });
+if (process.env.BLENDIT_FAST) Object.assign(CFG, { CLUE_EVERY: 6, DENOUNCE_EVERY: 12, CONTRACT_COOLDOWN: 3, PRACTICE_DURATION: Number(process.env.BLENDIT_PRACTICE) || 300 });
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = process.env.PORT || 3000;

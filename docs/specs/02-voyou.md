@@ -6,14 +6,13 @@
 |---|---|---|
 | Se déplacer | ZQSD / WASD ou flèches | Joystick gauche |
 | Courir (suspect !) | Maj maintenue | Double appui joystick |
-| Action contextuelle | E | Bouton principal |
+| Actions possibles (jusqu'à 4 à la fois) | E, F, R, C | Boutons d'action |
 | Sauter hors du véhicule | Espace | Bouton saut |
-| Diversion (V1) | F | Bouton secondaire |
 | Faire le passant : s'asseoir, téléphoner (V1) | A | Bouton geste |
 | Coup bas (V1) | G | Menu |
 | Parler (chat de proximité, V1) | Appui sur V ou voix ouverte | Micro |
 
-L'action contextuelle (E) choisit seule ce qu'elle fait selon ce qui est à portée : éliminer la cible, la kidnapper, monter dans une voiture, en descendre, voler un distributeur… Le texte de l'action possible s'affiche en bas de l'écran.
+Les actions possibles selon ce qui est à portée s'affichent en bas de l'écran, chacune avec sa touche (E, F, R, C) : couteau, pousser à l'eau, kidnapper, voler une voiture, poser une bombe, incendier, se cacher dans une maison, sortir de sa cachette. Une action en recharge est grisée avec le temps restant. Viser un passant qui n'est pas sa cible est permis, mais rapporte 0 point.
 
 ### Conduite
 
@@ -37,14 +36,16 @@ Une cible éliminée disparaît dans un nuage d'étoiles. Les points sont les **
 
 | Méthode | Comment | Base | Bruit | MVP |
 |---|---|---|---|---|
-| Couteau | E à moins de 1,8 m de la cible, à pied | 10 | Faible (rayon témoins 10 m) | Oui |
+| Couteau | À pied, à moins de 2 m de la cible | 10 | Faible (rayon témoins 10 m) | Oui |
 | Écraser | Toucher la cible avec une voiture à plus de 6 m/s | 20 | Moyen (18 m) | Oui |
-| Plongeon | Kidnapper la cible (E près d'elle avec une voiture à moins de 6 m), conduire jusqu'au port, **sauter** avant que la voiture tombe à l'eau | 50 | Fort (30 m) | Oui |
+| Pousser à l'eau | À moins de 2,4 m d'une cible qui longe un quai (mer ou rivière) | 25 | Faible (12 m) | Oui |
+| Voiture piégée | Poser une bombe sur une voiture libre : **BOUM 10 s plus tard**, rayon 7,5 m. Tout le monde autour y passe (seule la cible rapporte). Si quelqu'un vole la voiture entre-temps, il saute avec (−10 pts) | 35 | Très fort (40 m) | Oui |
+| Kidnapping + incendie | Kidnapper, garer la voiture, en descendre et y mettre le feu : la voiture brûle 6 s | 40 | Fort (24 m) | Oui |
+| Plongeon | Kidnapper la cible (une voiture libre à moins de 7 m), conduire jusqu'à l'eau (port ou rivière), **sauter** avant que la voiture tombe | 50 | Fort (30 m) | Oui |
 | Café empoisonné | Échanger le café d'un passant au comptoir d'un café | 15 | Très faible | V1 |
 | Bouche d'égout | Ouvrir une plaque et y pousser la cible | 20 | Faible | V1 |
 | Pot de fleurs | Faire tomber un pot depuis un balcon quand la cible passe dessous | 25 | Moyen | V1 |
 | Conteneur de grue | Prendre le contrôle d'une grue du port et lâcher le conteneur | 40 | Fort | V1 |
-| Voiture incendiée | Kidnapper, garer, mettre le feu | 45 | Très fort | V1 |
 | Accident de grande roue | Saboter la nacelle de la cible à la fête foraine | 50 | Fort | V1 |
 
 Les méthodes propres aux autres cartes (îles) sont décrites dans 04.

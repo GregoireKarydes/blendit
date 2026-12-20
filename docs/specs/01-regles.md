@@ -51,6 +51,29 @@ Le jeu est en **chacun pour soi** : aucun Voyou n'a d'allié, sauf alliance d'un
 - Les points viennent des **contrats** (gros) et des **délits** (petits). Détail dans 02.
 - Le score de chaque Voyou est **visible par tous en direct**. Personne ne sait *où* sont les autres, seulement *combien* ils ont.
 - Un multiplicateur de combo récompense les délits enchaînés sans être repéré (V1).
+- **Tuer un passant qui n'est pas sa cible ne rapporte rien.** C'est possible avec toutes les méthodes, mais ça ne sert qu'à faire diversion : ça déclenche une alerte comme un vrai meurtre. Si ce passant était la cible d'un autre Voyou, celui-ci reçoit un nouveau contrat.
+
+## Temps de recharge des meurtres
+
+Chaque façon de tuer a son temps de recharge, plus long quand l'action demande de la préparation. Il s'applique que la victime soit la cible ou un innocent.
+
+| Action | Recharge |
+|---|---|
+| Couteau | 8 s |
+| Écraser | 3 s |
+| Pousser à l'eau | 10 s |
+| Kidnapper | 20 s |
+| Incendie (victime dans le coffre) | 25 s |
+| Bombe sur une voiture | 45 s |
+
+## Se cacher dans une maison
+
+Les maisons du quartier résidentiel ont une porte côté trottoir. Un Voyou peut y entrer.
+
+- **Quelqu'un est à la maison** : il est jeté dehors aussitôt, avec une **alarme** qui alerte le Chasseur et les témoins.
+- **Maison vide** : il est **invisible** (ni le Chasseur ni le Boss ne peuvent l'atteindre) et sa chaleur retombe 4 fois plus vite.
+- **Mais le propriétaire peut rentrer à tout moment.** Le risque augmente avec le temps passé caché : environ 1 chance sur 4 d'être surpris après 10 s, 6 sur 10 après 20 s, 9 sur 10 après 30 s. Surpris, il est jeté dehors avec l'alarme. **Stop ou encore ?**
+- Personne ne sait d'avance quelles maisons sont occupées : les habitants vont et viennent pendant la partie.
 
 ## La balance du Boss
 
@@ -98,4 +121,7 @@ Chaque Voyou a une jauge de **chaleur** de 0 à 5 étoiles :
 | Zone de dénonciation | Cercle de 16 m + 1 signe distinctif |
 | Arrestations du Chasseur | 3, +1 toutes les 2 min |
 | Pénalité « innocent » | 20 s d'outils bloqués |
-| Baisse de chaleur | 1 étoile / 20 s |
+| Baisse de chaleur | 1 étoile / 20 s (5 s caché dans une maison) |
+| Tuer un innocent | 0 point |
+| Maison occupée au départ | 45 % |
+| Compte à rebours de la bombe | 10 s, rayon 7,5 m |

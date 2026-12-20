@@ -1,10 +1,11 @@
 // Écrans (accueil, salon, jeu, fin) et connexion au serveur.
 import { World } from './render.js';
 import { Play } from './play.js';
+import { Replay } from './replay.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let ws = null, ready = false, queue = [], lobby = null, play = null, world = null, myId = null;
+let ws = null, ready = false, queue = [], lobby = null, play = null, world = null, myId = null, lastEnd = null, replay = null;
 
 function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; }
 function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 3500); }
@@ -23,7 +24,7 @@ function name() { const n = $('name').value.trim() || 'Anonyme'; store('blendit-
 function handle(m) {
   if (m.type === 'welcome') { myId = m.id; return; }
   if (m.type === 'error') { $('home-err').textContent = m.text; toast(m.text); return; }
-  if (m.type === 'lobby') { lobby = m; renderLobby(); if (!play && $('end').hidden) show('lobby'); history.replaceState(null, '', '?room=' + m.code); return; }
+  if (m.type === 'lobby') { lobby = m; renderLobby(); if (!play && !replay && $('end').hidden) show('lobby'); history.replaceState(null, '', '?room=' + m.code); return; }
   if (m.type === 'start') {
     if (play) play.destroy();
     show('game');
@@ -32,10 +33,19 @@ function handle(m) {
     window.BL = play;
     return;
   }
-  if (m.type === 'end') { if (play) { play.destroy(); play = null; } renderEnd(m); show('end'); return; }
+  if (m.type === 'end') {
+    if (play) { play.destroy(); play = null; }
+    lastEnd = m; renderEnd(m);
+    if (m.replay && m.replay.length && world) startReplay(); else show('end');
+    return;
+  }
   if (play) play.on(m);
 }
 
+function startReplay() {
+  show('game'); if (replay) replay.finish();
+  replay = new Replay(world, lastEnd, $('hud'), () => { replay = null; show('end'); });
+}
 function renderLobby() {
   const L = lobby; $('l-code').textContent = L.code;
   const host = L.you === L.host;
@@ -58,6 +68,8 @@ function renderEnd(m) {
   const H = m.hunter;
   $('e-hunter').innerHTML = H ? `<div class="pan hres ${H.win ? 'win' : ''}">Chasseur <b>${esc(H.name)}</b> : ${H.arrested} arrestation${H.arrested > 1 ? 's' : ''} (il en fallait ${H.needed}) · <b>${H.win ? 'victoire du Chasseur' : 'le Chasseur a perdu'}</b>${H.innocents ? ` · ${H.innocents} bavure${H.innocents > 1 ? 's' : ''}` : ''}</div>` : '';
   $('e-rank').innerHTML = m.ranking.map((v, i) => `<div class="rk ${v.arrested ? 'out' : ''}"><span>${i + 1}. ${esc(v.name)}${v.arrested ? ' <i>(arrêté)</i>' : ''}</span><b>${v.score} pts</b></div>`).join('') || '<div class="mut">Aucun Voyou</div>';
+  $('btn-replay').hidden = !(m.replay && m.replay.length);
+  $('e-gazette').innerHTML = m.headlines && m.headlines.length ? `<h2>La Gazette du lendemain</h2>${m.headlines.map((h) => `<div class="gz">${esc(h)}</div>`).join('')}` : '';
   $('e-titles').innerHTML = m.titles.map((t) => `<div class="title-card"><div class="disp">${esc(t.title)}</div><b>${esc(t.name)}</b><div class="mut">${esc(t.why)}</div></div>`).join('') || '<div class="mut">Partie trop sage pour décerner des titres.</div>';
 }
 
@@ -71,6 +83,7 @@ document.querySelectorAll('[data-bot]').forEach((b) => (b.onclick = () => send({
 $('l-pref').onchange = () => send({ type: 'pref', role: $('l-pref').value });
 $('btn-leave').onclick = () => { location.href = '/'; };
 $('btn-copy').onclick = async () => { const url = location.origin + '/?room=' + lobby.code; try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch { toast(url); } };
-$('btn-back').onclick = () => { show('lobby'); send({ type: 'back' }); };
+$('btn-back').onclick = () => { if (replay) replay.finish(); show('lobby'); send({ type: 'back' }); };
+$('btn-replay').onclick = () => { if (lastEnd) startReplay(); };
 const room = new URLSearchParams(location.search).get('room');
 if (room) { $('code').value = room.toUpperCase(); if (store('blendit-name')) send({ type: 'join', code: room.toUpperCase() }); }

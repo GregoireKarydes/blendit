@@ -1,18 +1,24 @@
 // Une partie côté client : contrôles et HUD du Voyou, du Chasseur et des indics.
 import * as THREE from 'three';
 import { CFG } from '/shared/config.js';
-import { generateCity, npcPos, walkBlocked, stepCar, traitText, traitKey, DISTRICT_NAMES, CITY_BOUNDS } from '/shared/city.js';
+import { generateCity, npcPos, walkBlocked, stepCar, traitText, traitKey, isWater, ambianceText } from '/shared/city.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const lerp = (a, b, k) => a + (b - a) * k;
 const angLerp = (a, b, k) => { const d = ((b - a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return a + d * k; };
-const npcDistrictKey = (city, n) => { const i = Math.round(n.x0 / CFG.S), j = Math.round(n.z0 / CFG.S); return city.land[i + ',' + j] === 'parc' ? 'parc' : city.type[i][j]; };
+const npcDistrictKey = (city, n) => { const i = Math.max(0, Math.min(city.N - 1, Math.round(n.x0 / CFG.S))), j = Math.max(0, Math.min(city.N - 1, Math.round(n.z0 / CFG.S))); return city.land[i + ',' + j] === 'parc' ? 'parc' : city.type[i][j]; };
+// onomatopées cartoon par méthode
+const SFX = { couteau: ['PAF !', 'SHLAK !', 'TCHAK !'], ecraser: ['SPLAT !', 'POUET !', 'CRÊPE !'], pousser: ['PLOUF !', 'SPLASH !'], plongeon: ['PLOUF !', 'GLOU GLOU !'], bombe: ['BOUM !', 'KABOUM !'], incendie: ['FLAMBÉ !', 'BARBECUE !'] };
+const sfx = (k) => { const l = SFX[k] || ['PAF !']; return l[Math.floor(Math.random() * l.length)]; };
+const KEYS = ['E', 'F', 'R', 'C'], CODES = ['KeyE', 'KeyF', 'KeyR', 'KeyC'];
+const CD_LABEL = { couteau: 'Couteau', pousser: 'Pousser', kidnap: 'Kidnapping', bombe: 'Bombe', incendie: 'Incendie', ecraser: 'Écraser' };
 
 export class Play {
   constructor(world, start, send, hud) {
     this.world = world; this.send = send; this.hud = hud;
-    this.city = generateCity(start.seed); world.build(this.city);
+    this.city = generateCity(start.seed, { N: start.N }); world.build(this.city);
+    this.news = []; this.hidden = null;
     this.role = start.role; this.practice = start.practice; this.duration = start.duration;
     this.looks = new Map(start.looks.map((l) => [l.aid, l.look]));
     this.me = start.me; // { aid, look, x, z } pour un Voyou
@@ -21,8 +27,9 @@ export class Play {
     this.snap = null; this.dead = new Set(); this.contract = null; this.clues = new Map(); this.feedItems = []; this.pops = []; this.wit = [];
     this.remote = new Map(); this.keys = new Set(); this.lastSend = 0; this.jumpAnim = -9; this.lidOpen = new Map();
     this.cpPassed = new Set(); this.cpHold = 0;
-    this.camPos = new THREE.Vector3(CFG.WATER_X / 2, 300, 200); this.camLook = new THREE.Vector3(130, 0, 146);
-    this.hc = { x: 127, z: 146, h: 330 }; this.tool = 'select'; this.sel = null; this.reveal = null; this.banner = null;
+    const W = this.city.waterX, H2 = this.city.N * CFG.S / 2;
+    this.camPos = new THREE.Vector3(W / 2, 300, H2 + 60); this.camLook = new THREE.Vector3(W / 2, 0, H2);
+    this.hc = { x: W / 2, z: H2, h: 330 * this.city.N / 8 }; this.tool = 'select'; this.sel = null; this.reveal = null; this.banner = null;
     this.ended = false;
     this.buildHud();
     this.bind();
@@ -37,6 +44,7 @@ export class Play {
       const est = m.t - performance.now() / 1000;
       if (this.snap == null || Math.abs(est - this.offset) > 1) this.offset = est; else this.offset += (est - this.offset) * 0.05;
       this.snap = m; this.dead = new Set(m.dead);
+      if (m.me) this.hidden = m.me.hidden;
       for (const c of m.chars) {
         let r = this.remote.get(c[0]);
         if (!r) { r = { x: c[1], z: c[2], yaw: c[3], px: c[1], pz: c[2] }; this.remote.set(c[0], r); }
@@ -47,23 +55,40 @@ export class Play {
     if (m.type === 'you') {
       this.mode = m.mode;
       if (m.mode === 'car') { this.carId = m.carId; this.car = { ...m.car }; this.cpPassed.clear(); }
-      else { this.carId = null; this.car = null; this.x = m.x; this.z = m.z; if (m.jump) this.jumpAnim = this.t; if (m.drowned) this.flash('Noyé ! Il fallait sauter avant l’eau', 'bad'); }
+      else { this.carId = null; this.car = null; this.x = m.x; this.z = m.z; if (m.jump || m.kicked || m.blown) this.jumpAnim = this.t; if (m.drowned) this.flash('Noyé ! Il fallait sauter avant l’eau', 'bad'); }
+      if (m.hidden === true) { this.hidden = { house: m.house, for: 0, risk: 0 }; this.flash('Caché ! Le propriétaire peut rentrer à tout moment…', 'info'); }
+      if (m.hidden === false) this.hidden = null;
+      if (m.kicked) { this.pops.push({ x: this.x, z: this.z, text: 'DEHORS !', until: this.t + 2, t0: this.t, bg: '#FF5A5F', big: true, comic: true }); }
+      if (m.blown) this.flash('BOUM ! Ta voiture était piégée', 'bad');
       return;
     }
     if (m.type === 'contract') { this.contract = m.contract; if (m.contract) this.flash('Nouveau contrat : ' + m.contract.traits.join(', '), 'info'); return; }
     if (m.type === 'role') { this.role = m.role; this.mode = 'foot'; this.buildHud(); this.flash('Arrêté ! Tu deviens indic : signale des zones au Chasseur', 'bad'); return; }
     if (m.type === 'clue') { const l = this.clues.get(m.cid) || []; l.push(m.item); this.clues.set(m.cid, l); this.addFeed('Indice : ' + m.item.text, 'clue'); return; }
     if (m.type === 'clueDone') { this.clues.delete(m.cid); return; }
+    if (m.type === 'news') { this.news.push({ text: m.text, t: performance.now() }); if (this.news.length > 6) this.news.shift(); this.newsDirty = true; return; }
     if (m.type !== 'ev') return;
     const w = this.world;
     switch (m.kind) {
       case 'feed': this.addFeed(m.text); break;
       case 'points': this.pops.push({ x: m.x, z: m.z, text: (m.pts > 0 ? '+' + m.pts + ' · ' : m.pts < 0 ? m.pts + ' · ' : '') + m.label, until: this.t + 2.6, t0: this.t, big: m.big, bad: m.pts < 0 });
         this.addFeed((m.pts ? (m.pts > 0 ? '+' : '') + m.pts + ' · ' : '') + m.label + (m.witnesses ? ` (${m.witnesses} témoin${m.witnesses > 1 ? 's' : ''})` : '')); break;
-      case 'kill': this.dead.add(m.npc); if (m.method === 'plongeon') w.splash(m.x, m.z); else w.poof(m.x, m.z); break;
+      case 'kill': {
+        this.dead.add(m.npc); w.kill(m.npc, m.method, m.x, m.z);
+        const near = this.role !== 'voyou' || Math.hypot(m.x - this.x, m.z - this.z) < 90;
+        if (near) this.pops.push({ x: m.x, z: m.z, text: sfx(m.method), until: this.t + 1.6, t0: this.t, bg: m.method === 'bombe' ? '#FF9F1C' : '#FFD23F', big: true, comic: true });
+        break;
+      }
+      case 'boom': w.explosion(m.x, m.z); if (this.role !== 'voyou' || Math.hypot(m.x - this.x, m.z - this.z) < 120) this.pops.push({ x: m.x, z: m.z, text: sfx('bombe'), until: this.t + 2, t0: this.t, bg: '#FF9F1C', big: true, comic: true }); break;
+      case 'fire': this.pops.push({ x: m.x, z: m.z, text: 'FWOOSH !', until: this.t + 1.6, t0: this.t, bg: '#FF9F1C', big: true, comic: true }); break;
+      case 'wreck': w.smoke(m.x, m.z, 5); break;
+      case 'splash': w.splash(m.x, m.z); break;
+      case 'alarm': w.alarm(m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: 'DRIIIING !', until: this.t + 2.2, t0: this.t, bg: '#FF5A5F', big: true, comic: true }); break;
+      case 'cooldown': this.flash(`${CD_LABEL[m.a] || 'Action'} : encore ${Math.ceil(m.left)} s`, 'info'); break;
+      case 'cityEvent': this.flash(m.label + ' !', 'info'); this.addFeed('En ville : ' + m.label, 'clue'); break;
       case 'kidnap': this.dead.add(m.npc); this.lidOpen.set(m.carId, this.t + 1.2); break;
       case 'rescue': this.dead.delete(m.npc); break;
-      case 'witness': for (const id of m.ids) this.wit.push({ id, until: this.t + 3 }); break;
+      case 'witness': for (const id of m.ids) this.wit.push({ id, until: this.t + 3 }); w.hop(m.ids); break;
       case 'alert': {
         const col = m.indic ? '#FFD23F' : m.exact ? '#FF3B3B' : '#FF5A5F';
         w.addRing(m.x, m.z, m.r, col, m.exact ? 8 : 14, m.exact ? 0.35 : 0.14);
@@ -111,10 +136,10 @@ export class Play {
   }
   keyDown(k) {
     if (this.role !== 'voyou' || this.t < 0) return;
-    if (k === 'KeyE') this.doAct(0); if (k === 'KeyF') this.doAct(1);
+    const i = CODES.indexOf(k); if (i >= 0) this.doAct(i);
     if (k === 'Space' && this.mode === 'car') this.send({ type: 'act', a: Math.abs(this.car.speed) > 3 ? 'jump' : 'exit' });
   }
-  doAct(i) { const a = this.actions?.[i]; if (a) this.send({ type: 'act', a: a.a, carId: a.carId, x: this.x, z: this.z }); }
+  doAct(i) { const a = this.actions?.[i]; if (a && !a.off) this.send({ type: 'act', a: a.a, carId: a.carId, house: a.house, x: this.x, z: this.z }); }
   click(x, y) {
     const w = this.world;
     if (this.role === 'indic') { if (this.tool === 'ping') { const p = w.groundAt(x, y); if (p) { this.send({ type: 'ping', x: p.x, z: p.z }); this.tool = 'select'; this.renderTools(); } } return; }
@@ -145,16 +170,16 @@ export class Play {
     }
     if (this.role === 'voyou' && this.me) {
       const jt = t - this.jumpAnim, jumping = jt >= 0 && jt < 0.7;
-      chars.push({ aid: this.me.aid, look: this.me.look, x: this.x, z: this.z, yaw: this.yaw, moving: this.moving, running: this.running, hidden: this.mode === 'car', self: true,
+      chars.push({ aid: this.me.aid, look: this.me.look, x: this.x, z: this.z, yaw: this.yaw, moving: this.moving, running: this.running, hidden: this.mode === 'car' || !!this.hidden, self: true,
         y: jumping ? Math.sin(jt / 0.7 * Math.PI) * 2.2 : 0, roll: jumping ? jt / 0.7 * Math.PI * 2 : 0 });
     }
     // voitures
     if (S) {
-      const cars = S.cars.map((c) => ({ id: c[0], x: c[1], z: c[2], yaw: c[3], sinkT: c[6], lidOpen: (this.lidOpen.get(c[0]) || 0) > t }));
+      const cars = S.cars.map((c) => ({ id: c[0], x: c[1], z: c[2], yaw: c[3], sinkT: c[6], state: c[8], trunkShake: c[7] === 1, lidOpen: (this.lidOpen.get(c[0]) || 0) > t }));
       if (this.car && this.carId != null) { const c = cars[this.carId]; if (c && c.sinkT < 0) { c.x = this.car.x; c.z = this.car.z; c.yaw = this.car.yaw; } }
       for (const c of cars) { const prev = this.carRender?.get(c.id); if (prev && !(this.car && c.id === this.carId)) { c.x = lerp(prev.x, c.x, 0.35); c.z = lerp(prev.z, c.z, 0.35); c.yaw = angLerp(prev.yaw, c.yaw, 0.35); } }
       this.carRender = new Map(cars.map((c) => [c.id, c]));
-      w.syncCars(cars, t);
+      w.syncCars(cars, t, this.role === 'voyou' ? S.bombs : null);
       w.setTools(S.cams, S.cps, this.role !== 'voyou');
     }
     // repères
@@ -181,16 +206,14 @@ export class Play {
       const off = this.car ? [0, 40, 22] : [0, 30, 13];
       this.camPos.lerp(new THREE.Vector3(fx + off[0], off[1], fz + off[2]), 1 - Math.exp(-dt * 5));
       this.camLook.lerp(new THREE.Vector3(fx, 1, fz), 1 - Math.exp(-dt * 6));
-      w.scene.fog = w.fog;
     } else {
       const sp = this.hc.h * 0.9 * dt, K = this.keys;
       if (K.has('KeyW') || K.has('KeyZ') || K.has('ArrowUp')) this.hc.z -= sp; if (K.has('KeyS') || K.has('ArrowDown')) this.hc.z += sp;
       if (K.has('KeyA') || K.has('KeyQ') || K.has('ArrowLeft')) this.hc.x -= sp; if (K.has('KeyD') || K.has('ArrowRight')) this.hc.x += sp;
-      this.hc.x = Math.max(-60, Math.min(320, this.hc.x)); this.hc.z = Math.max(-60, Math.min(360, this.hc.z));
+      this.hc.x = Math.max(-60, Math.min(this.city.waterX + 50, this.hc.x)); this.hc.z = Math.max(-60, Math.min(this.city.N * CFG.S + 50, this.hc.z));
       focus = { x: this.hc.x, z: this.hc.z };
       this.camPos.lerp(new THREE.Vector3(this.hc.x, this.hc.h, this.hc.z + this.hc.h * 0.16), 1 - Math.exp(-dt * 8));
       this.camLook.lerp(new THREE.Vector3(this.hc.x, 0, this.hc.z), 1 - Math.exp(-dt * 8));
-      w.scene.fog = null;
     }
     w.camera.position.copy(this.camPos); w.camera.lookAt(this.camLook);
     this.labels(t, chars);
@@ -207,6 +230,11 @@ export class Play {
     const lf = K.has('KeyA') || K.has('KeyQ') || K.has('ArrowLeft'), rt = K.has('KeyD') || K.has('ArrowRight');
     this.running = K.has('ShiftLeft') || K.has('ShiftRight');
     this.moving = false;
+    const S0 = this.snap, cd = S0?.me?.cd || {};
+    if (this.hidden) {
+      this.actions = [{ a: 'exit', label: 'Sortir discrètement', sub: 'Stop ou encore ? Plus tu restes, plus le propriétaire risque de rentrer' }];
+      this.hint = null; return;
+    }
     if (this.mode === 'car' && this.car) {
       const inp = { throttle: (up ? 1 : 0) - (dn ? 1 : 0), steer: (lf ? 1 : 0) - (rt ? 1 : 0) };
       if (this.cpHold > t) { inp.throttle = 0; this.car.speed = 0; }
@@ -215,7 +243,7 @@ export class Play {
         if (d < CFG.CHECKPOINT_RADIUS + 1 && !this.cpPassed.has(key)) { this.cpPassed.add(key); this.cpHold = t + CFG.CHECKPOINT_STOP; this.flash('Contrôle de police : arrêt obligatoire', 'info'); }
         else if (d > CFG.CHECKPOINT_RADIUS + 8) this.cpPassed.delete(key);
       }
-      if (this.car.x < CFG.WATER_X + 0.5) stepCar(this.car, inp, dt, this.city);
+      if (!isWater(this.city, this.car.x, this.car.z)) stepCar(this.car, inp, dt, this.city);
       this.x = this.car.x; this.z = this.car.z; this.yaw = this.car.yaw;
     } else {
       let dx = (rt ? 1 : 0) - (lf ? 1 : 0), dz = (dn ? 1 : 0) - (up ? 1 : 0);
@@ -232,31 +260,49 @@ export class Play {
       this.lastSend = t;
       this.send({ type: 'state', x: this.x, z: this.z, yaw: this.yaw, running: this.running && this.moving, car: this.car ? { x: this.car.x, z: this.car.z, yaw: this.car.yaw, speed: this.car.speed } : null });
     }
-    // actions possibles
+    // actions possibles (4 au maximum : E, F, R, C)
     const acts = []; const S = this.snap;
+    const cdTxt = (k) => (cd[k] > 0 ? ` · recharge ${Math.ceil(cd[k])} s` : '');
     if (this.mode === 'foot' && S) {
       let tgtD = 1e9, tq = null;
       if (this.contract && !this.dead.has(this.contract.target)) { tq = npcPos(this.city.people[this.contract.target], t); tgtD = Math.hypot(tq.x - this.x, tq.z - this.z); }
-      const freeCars = S.cars.filter((c) => c[5] === 0 && c[6] < 0 && c[7] === 0);
-      const near = (r) => freeCars.map((c) => ({ c, d: Math.hypot(c[1] - this.x, c[2] - this.z) })).filter((o) => o.d < r).sort((a, b) => a.d - b.d)[0];
-      const kidCar = near(CFG.KIDNAP_CAR_RANGE), m = this.contract && this.contract.method, mult = (k) => (m === k ? ' ×' + CFG.CONTRACT_MULT : '');
-      if (tgtD <= CFG.KIDNAP_RANGE && kidCar) acts.push({ a: 'kidnap', label: 'Kidnapper la cible', sub: 'puis plongeon au port : ' + CFG.METHODS.plongeon.pts + ' pts' + mult('plongeon') });
-      if (tgtD <= CFG.KNIFE_RANGE) acts.push({ a: 'knife', label: 'Couteau', sub: CFG.METHODS.couteau.pts + ' pts' + mult('couteau') + ' · bruit faible' });
-      if (!acts.length) { const c = near(CFG.ENTER_CAR_RANGE); if (c) acts.push({ a: 'enter', carId: c.c[0], label: 'Voler la voiture', sub: '+' + CFG.CRIMES.vol.pts + ' pts · délit' }); }
+      // passant le plus proche (hors cible)
+      let other = null, od = 1e9;
+      for (const c of this.world.charPos) if (c.kind === 'npc' && (!this.contract || c.id !== this.contract.target)) { const d = Math.hypot(c.x - this.x, c.z - this.z); if (d < od) { od = d; other = c; } }
+      const freeCars = S.cars.filter((c) => c[5] === 0 && c[6] < 0 && c[7] === 0 && !c[8]);
+      const near = (r, list = freeCars) => list.map((c) => ({ c, d: Math.hypot(c[1] - this.x, c[2] - this.z) })).filter((o) => o.d < r).sort((a, b) => a.d - b.d)[0];
+      const kidCar = near(CFG.KIDNAP_CAR_RANGE), m = this.contract && this.contract.method, P = (k) => CFG.METHODS[k].pts + ' pts' + (m === k ? ' ×' + CFG.CONTRACT_MULT : '');
+      const waterNear = (q) => { for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; for (const d of [2.5, 5]) if (isWater(this.city, q.x + Math.cos(a) * d, q.z + Math.sin(a) * d)) return true; } return false; };
+      const victim = tgtD <= CFG.KNIFE_RANGE ? { q: tq, target: true, d: tgtD } : od <= CFG.KNIFE_RANGE ? { q: other, target: false, d: od } : null;
+      if (victim) {
+        if (waterNear(victim.q)) acts.push({ a: 'push', label: victim.target ? 'Pousser la cible à l’eau' : 'Pousser ce passant à l’eau', sub: (victim.target ? P('pousser') : '0 pt · diversion') + cdTxt('pousser'), off: cd.pousser > 0 });
+        if (kidCar) acts.push({ a: 'kidnap', label: victim.target ? 'Kidnapper la cible' : 'Kidnapper ce passant', sub: (victim.target ? 'puis l’eau (' + P('plongeon') + ') ou le feu (' + P('incendie') + ')' : '0 pt · diversion') + cdTxt('kidnap'), off: cd.kidnap > 0 });
+        acts.push({ a: 'knife', label: victim.target ? 'Couteau' : 'Couteau sur ce passant', sub: (victim.target ? P('couteau') + ' · bruit faible' : '0 pt · fait diversion') + cdTxt('couteau'), off: cd.couteau > 0 });
+      }
+      const carNear = near(CFG.ACT_RANGE);
+      const trunkCar = near(CFG.ACT_RANGE, S.cars.filter((c) => c[5] === 0 && c[6] < 0 && c[7] === 1 && !c[8]));
+      if (trunkCar) acts.unshift({ a: 'burn', carId: trunkCar.c[0], label: 'Mettre le feu (victime dans le coffre)', sub: P('incendie') + ' si c’est ta cible' + cdTxt('incendie'), off: cd.incendie > 0 });
+      if (carNear && acts.length < 4) acts.push({ a: 'enter', carId: carNear.c[0], label: 'Voler la voiture', sub: '+' + CFG.CRIMES.vol.pts + ' pts · délit' });
+      if (carNear && acts.length < 4 && !(S.bombs || []).some((b) => b[0] === carNear.c[0])) acts.push({ a: 'bomb', carId: carNear.c[0], label: 'Poser une bombe', sub: `BOUM dans ${CFG.BOMB_TIMER} s · ${P('bombe')} si la cible est à côté` + cdTxt('bombe'), off: cd.bombe > 0 });
+      if (carNear && acts.length < 4) acts.push({ a: 'burn', carId: carNear.c[0], label: 'Incendier la voiture', sub: '+' + CFG.CRIMES.incendie.pts + ' pts · grosse diversion' });
+      const house = this.city.houses.find((h) => Math.hypot(h.x - this.x, h.z - this.z) < CFG.HOUSE_RANGE);
+      if (house && acts.length < 4) acts.push({ a: 'hide', house: house.id, label: 'Se cacher dans la maison', sub: 'Si quelqu’un est là : alarme ! Sinon, invisible…' });
       this.hint = tq ? (tgtD < CFG.TARGET_MARKER_RANGE ? `Cible à ${Math.round(tgtD)} m` : 'Trouve ta cible : ' + this.contract.traits.join(', ') + ' · ' + this.contract.district) : null;
     } else if (this.mode === 'car' && this.car) {
       const trunk = S?.cars[this.carId]?.[7];
       acts.push({ a: 'exit', label: 'Descendre', key: 'E' });
       if (Math.abs(this.car.speed) > 3) acts.push({ a: 'jump', label: 'Sauter en marche', key: 'Espace' });
-      this.hint = trunk ? 'Cible dans le coffre : fonce au port (à l’est) et saute avant l’eau !' : this.contract?.method === 'ecraser' ? 'Écrase ta cible à plus de 20 km/h' : null;
+      this.hint = trunk ? 'Quelqu’un dans le coffre : fonce à l’eau et saute avant… ou gare-toi et mets le feu' : this.contract?.method === 'ecraser' ? 'Écrase ta cible à plus de 20 km/h' : null;
     }
-    this.actions = acts;
+    this.actions = acts.slice(0, 4);
   }
   labels(t, chars) {
     const L = [];
     if (this.role === 'voyou') {
-      if (this.mode === 'foot') L.push({ x: this.x, y: 4.4, z: this.z, text: 'Toi', bg: '#FFD23F' });
+      if (this.hidden) L.push({ x: this.x, y: 6, z: this.z, text: 'Caché…', bg: '#3DDC97' });
+      else if (this.mode === 'foot') L.push({ x: this.x, y: 4.4, z: this.z, text: 'Toi', bg: '#FFD23F' });
       else if (this.car) L.push({ x: this.car.x, y: 4.2, z: this.car.z, text: 'Toi', bg: '#FFD23F' });
+      for (const [id, left] of this.snap?.bombs || []) { const c = this.snap.cars[id]; if (c && Math.hypot(c[1] - this.x, c[2] - this.z) < 70) L.push({ x: c[1], y: 4.6, z: c[2], text: 'BIP · ' + Math.ceil(left), bg: '#FF5A5F' }); }
       if (this.contract && !this.dead.has(this.contract.target)) { const q = npcPos(this.city.people[this.contract.target], t); if (Math.hypot(q.x - this.x, q.z - this.z) < CFG.TARGET_MARKER_RANGE) L.push({ x: q.x, y: 5.6, z: q.z, text: 'Cible', bg: '#FF5A5F' }); }
       this.wit = this.wit.filter((w) => w.until > t);
       for (const w of this.wit) { if (this.dead.has(w.id)) continue; const q = npcPos(this.city.people[w.id], t); if (Math.hypot(q.x - this.x, q.z - this.z) < 60) L.push({ x: q.x, y: 4.6, z: q.z, text: '!', bg: '#FFD23F' }); }
@@ -264,7 +310,7 @@ export class Play {
       if (this.sel) { const c = this.selPos(); if (c) L.push({ x: c.x, y: 7, z: c.z, text: 'Sélection', bg: '#F4F1E8' }); }
     }
     this.pops = this.pops.filter((p) => p.until > t);
-    for (const p of this.pops) L.push({ x: p.x, y: 6 + (t - p.t0) * 1.2, z: p.z, text: p.text, bg: p.bg || (p.bad ? '#FF5A5F' : '#3DDC97'), big: p.big });
+    for (const p of this.pops) L.push({ x: p.x, y: 6 + (t - p.t0) * (p.comic ? 2.5 : 1.2), z: p.z, text: p.text, bg: p.bg || (p.bad ? '#FF5A5F' : '#3DDC97'), big: p.big, comic: p.comic });
     this.world.setLabels(L);
   }
 
@@ -282,8 +328,10 @@ export class Play {
       ${R === 'voyou' ? '<div class="prompt" id="h-prompt"></div>' : ''}
       ${R !== 'voyou' ? '<div class="pan tools" id="h-tools"></div><div class="pan sel" id="h-sel" hidden></div>' : ''}
       <div class="banner" id="h-banner" hidden></div>
+      <div class="ticker" id="h-news"><span class="tk-lbl">LA GAZETTE</span><div class="tk-txt"><span id="h-news-txt">${esc(ambianceText(this.city))}</span></div></div>
+      ${R === 'voyou' ? '<div class="pan hide-meter" id="h-hide" hidden></div>' : ''}
       <div class="count" id="h-count" hidden></div>
-      <div class="help" id="h-help">${R === 'voyou' ? 'ZQSD / flèches : marcher · Maj : courir (suspect !) · E / F : actions · Espace : sauter de la voiture' : 'Glisser ou ZQSD : déplacer la vue · Molette : zoom · Clic : sélectionner'}</div>`;
+      <div class="help" id="h-help">${R === 'voyou' ? 'ZQSD / flèches : marcher · Maj : courir (suspect !) · E F R C : actions · Espace : sauter de la voiture' : 'Glisser ou ZQSD : déplacer la vue · Molette : zoom · Clic : sélectionner'}</div>`;
     this.renderTools(); this.feedDirty = true;
   }
   renderTools() {
@@ -316,7 +364,7 @@ export class Play {
   updateHud(t) {
     const S = this.snap, $ = (id) => document.getElementById(id), set = (id, html) => { const e = $(id); if (e && e.__h !== html) { e.innerHTML = html; e.__h = html; } };
     const cnt = $('h-count');
-    if (t < 0) { cnt.hidden = false; set('h-count', `<div class="big">${Math.ceil(-t)}</div><div>${this.role === 'voyou' ? 'Fonds-toi dans la foule et remplis ton contrat' : 'Trouve les Voyous cachés dans la foule'}</div>`); }
+    if (t < 0) { cnt.hidden = false; set('h-count', `<div class="big">${Math.ceil(-t)}</div><div class="amb">${esc(ambianceText(this.city))}</div><div>${this.role === 'voyou' ? 'Fonds-toi dans la foule et remplis ton contrat' : 'Trouve les Voyous cachés dans la foule'}</div>`); }
     else cnt.hidden = true;
     if (!S) return;
     if (this.role === 'voyou') {
@@ -324,10 +372,12 @@ export class Play {
       set('h-title', 'Toi');
       set('h-main', `<div class="score"><span class="num">${me.score}</span> pts</div><div class="mut">Chaleur <span class="stars">${'<b>★</b>'.repeat(me.heat)}${'<i>★</i>'.repeat(CFG.HEAT_MAX - me.heat)}</span></div>`);
       const c = this.contract;
-      set('h-contract', c ? `<div class="row2"><b>CONTRAT</b><b>${fmt(c.until - t)}</b></div><div class="ttl">Cible : ${c.traits.map(esc).join(', ')}</div><div class="small">Quartier : ${esc(c.district)}</div><div class="small">Méthode demandée : <b>${esc(c.methodLabel)} ×${c.mult}</b></div><div class="small mut2">Couteau ${CFG.METHODS.couteau.pts} · Écraser ${CFG.METHODS.ecraser.pts} · Plongeon ${CFG.METHODS.plongeon.pts}</div>`
+      set('h-contract', c ? `<div class="row2"><b>CONTRAT</b><b>${fmt(c.until - t)}</b></div><div class="ttl">Cible : ${c.traits.map(esc).join(', ')}</div><div class="small">Quartier : ${esc(c.district)}</div><div class="small">Méthode demandée : <b>${esc(c.methodLabel)} ×${c.mult}</b></div><div class="small mut2">${Object.values(CFG.METHODS).map((x) => x.label.replace('Kidnapping + ', '') + ' ' + x.pts).join(' · ')}</div><div class="small mut2">Un passant qui n’est pas ta cible : 0 point</div>`
         : '<div class="row2"><b>CONTRAT</b></div><div class="small">Le Boss prépare ton prochain contrat…</div>');
       const a = this.actions || [];
-      set('h-prompt', (a.length ? a.map((x, i) => `<div class="act ${i ? 'sec' : ''}"><span class="key">${x.key || (i ? 'F' : 'E')}</span><div><b>${esc(x.label)}</b>${x.sub ? `<div class="small">${esc(x.sub)}</div>` : ''}</div></div>`).join('') : '') + (this.hint ? `<div class="hint">${esc(this.hint)}</div>` : ''));
+      set('h-prompt', (a.length ? a.map((x, i) => `<div class="act ${i ? 'sec' : ''} ${x.off ? 'off' : ''}"><span class="key">${x.key || KEYS[i]}</span><div><b>${esc(x.label)}</b>${x.sub ? `<div class="small">${esc(x.sub)}</div>` : ''}</div></div>`).join('') : '') + (this.hint ? `<div class="hint">${esc(this.hint)}</div>` : ''));
+      const hm = $('h-hide');
+      if (hm) { const H = this.hidden; hm.hidden = !H; if (H) { const r = Math.min(100, (H.risk || 0) * 8); set('h-hide', `<div class="lbl2 green">CACHÉ DANS UNE MAISON</div><div class="small">Caché depuis ${Math.floor(H.for || 0)} s · la chaleur retombe vite</div><div class="riskbar"><i style="width:${r}%"></i></div><div class="small">Risque que le propriétaire rentre : <b>${(H.risk || 0).toFixed(1)} %/s</b> · stop ou encore ?</div>`); } }
     } else if (this.role === 'chasseur') {
       const H = S.hunter || {};
       set('h-title', '');
@@ -347,6 +397,7 @@ export class Play {
     }
     set('h-timer', `<div class="mut small">${this.practice ? 'Entraînement · fin dans' : 'Fin de partie dans'} ${fmt(S.left)}</div>` + (S.denounceIn != null ? `<div class="mut small">Le Boss dénonce le plus sage dans</div><div class="num big2">${fmt(S.denounceIn)}</div>` : `<div class="num big2">${fmt(S.left)}</div>`) + this.rankMsg(S));
     set('h-rank', `<div class="lbl2">CLASSEMENT</div>` + S.scores.map((s, i) => `<div class="rk ${s[2] ? 'out' : ''}"><span>${i + 1}. ${esc(s[0])}${s[2] ? ' <i>(arrêté)</i>' : ''}</span><b>${s[1]}</b></div>`).join(''));
+    if (this.newsDirty) { this.newsDirty = false; const n = this.news[this.news.length - 1]; const el = $('h-news-txt'); if (el && n) { el.textContent = n.text; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } }
     if (this.feedDirty) { this.feedDirty = false; set('h-feed', this.feedItems.map((f) => `<div class="pan fi ${f.kind || ''}">${esc(f.text)}</div>`).join('')); }
     const b = $('h-banner');
     if (this.banner && this.banner.until > performance.now()) { b.hidden = false; b.className = 'banner ' + this.banner.kind; if (b.__t !== this.banner.text) { b.textContent = this.banner.text; b.__t = this.banner.text; } } else b.hidden = true;

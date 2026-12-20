@@ -20,11 +20,15 @@ Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'�
 - [ ] Premières parties de test et réglage de l'équilibre (`shared/config.js`)
 - [x] Classement en direct, écran de fin avec titres rigolos
 - [x] Joueurs IA (Facile, Moyen, Fort) au comportement humain, qui remplissent la partie aléatoire
+- [x] Méthodes en plus : pousser à l'eau, voiture piégée (compte à rebours), kidnapping + incendie ; temps de recharge par méthode ; innocent tué = 0 point
+- [x] Se cacher dans une maison : alarme si elle est occupée, risque croissant que le propriétaire rentre
+- [x] Monde différent à chaque partie : taille, saison, heure, météo, rivière et ponts, 15 lieux, foule à habitudes, événements de décor, bus, tram, vélos (voir 09)
+- [x] Humour : morts cartoon et fantômes, onomatopées, Gazette de Blendit en direct, Gazette du lendemain, replay des meilleurs moments
 - [ ] Déploiement sur un hébergeur Node
 
 ## Étape 2 (V1) — le chaos et le bluff
 
-- Méthodes : café empoisonné, bouche d'égout, pot de fleurs, conteneur de grue, voiture incendiée, grande roue
+- Méthodes : café empoisonné, bouche d'égout, pot de fleurs, conteneur de grue, grande roue
 - Délits : tag, distributeur, camion de glaces
 - Combo et multiplicateur, diversions (alarme de voiture, alarme incendie)
 - Gestes de passant
@@ -33,7 +37,6 @@ Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'�
 - Événements dynamiques : panne de courant, match, manif, bus qui déraille
 - Passants à caractère, panique contagieuse, jauge de chaos, Minute Folie, modificateurs surprise
 - Chat vocal de proximité, sons
-- Best-of en replays
 - Vote de la carte dans le salon
 
 ## Étape 3 (V2) — les îles et le mobile

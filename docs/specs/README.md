@@ -15,6 +15,7 @@
 | 06 | [Direction artistique](06-direction-artistique.md) | Style, personnages, véhicules, palette, animation |
 | 07 | [Technique](07-technique.md) | Architecture, réseau, déterminisme, sécurité, performance, déploiement |
 | 08 | [Feuille de route](08-roadmap.md) | MVP, V1, V2 et au-delà, avec ce qui est livré |
+| 09 | [Variété du monde et humour](09-variete-et-humour.md) | Saisons, heures, météo, rivière, lieux, foule, événements, Gazette, replay |
 
 ## Conventions
 

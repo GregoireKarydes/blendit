@@ -3,9 +3,8 @@
 import { CFG } from './config.js';
 import { makeRng } from './rng.js';
 
-const { N, B, R, S } = CFG;
+const { B, R, S } = CFG;
 export const Kf = (k) => k * S - R / 2; // centre de la k-ième rue
-export const CITY_BOUNDS = { x0: -11.5, x1: 265.5, z0: -11.5, z1: 303.5 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------- catalogue de looks (passants et joueurs) ----------
@@ -63,58 +62,227 @@ export function traitText(look, k) {
 }
 export const DISTRICT_NAMES = { centre: 'centre d’affaires', residentiel: 'quartier résidentiel', vieux: 'vieux quartier', port: 'port', parc: 'parc' };
 
-// ---------- génération ----------
-export function generateCity(seed) {
+// Le monde change à chaque partie sans changer les règles : saison, heure, météo, forme de la ville, lieux, foule, événements.
+export const SEASON_NAMES = { printemps: 'Printemps', ete: 'Été', automne: 'Automne', hiver: 'Hiver' };
+export const TIME_NAMES = { matin: 'matin', midi: 'midi', soir: 'coucher de soleil', nuit: 'nuit' };
+export const WEATHER_NAMES = { clair: 'temps clair', pluie: 'pluie', brouillard: 'brouillard', neige: 'neige', canicule: 'canicule' };
+export const LANDMARK_NAMES = {
+  banque: 'Banque', commissariat: 'Commissariat', fete: 'Fête foraine', stade: 'Stade', parc: 'Parc', mairie: 'Mairie', hopital: 'Hôpital', gare: 'Gare',
+  commercial: 'Centre commercial', cinema: 'Cinéma', zoo: 'Zoo', piscine: 'Piscine', halle: 'Marché couvert', chantier: 'Chantier', cimetiere: 'Cimetière', universite: 'Université',
+};
+const WALKABLE = new Set(['parc', 'cimetiere', 'universite']);
+export const sizeFor = (players) => (players <= 4 ? 7 : players <= 8 ? 8 : 9);
+
+// Adapte un look à l'ambiance : parapluies sous la pluie, bonnets en hiver, t-shirts en été…
+export function adjustLook(l, amb, g) {
+  if (amb.season === 'hiver') {
+    if (l.out === 'tshirt' || l.out === 'dress') { l.out = g.pick(['trench', 'hoodie']); l.cOut = g.pick(OUTFITS[l.out]); }
+    if (g.r() < 0.4) { l.hat = 'beanie'; l.cHat = g.pick(CAP_COLORS); }
+  }
+  if (amb.season === 'ete' || amb.weather === 'canicule') {
+    if (l.out === 'trench' && g.r() < 0.7) { l.out = g.pick(['tshirt', 'dress']); l.cOut = g.pick(OUTFITS[l.out]); }
+    if (l.hat === 'beanie') l.hat = 'cap';
+    if (g.r() < 0.35) l.glasses = true;
+  }
+  if (amb.weather === 'pluie') { if (g.r() < 0.55) l.acc = 1; }
+  else if (l.acc === 1 && g.r() < 0.6) l.acc = 0;
+  if (amb.time === 'nuit' && g.r() < 0.5) l.glasses = false;
+  return l;
+}
+
+export function generateCity(seed, opts = {}) {
+  const N = opts.N || 8;
   const g = makeRng(seed);
-  const seeds = [{ x: g.range(2.2, 4.2), z: g.range(2.5, 4.8), t: 'centre' }];
-  for (const t of ['residentiel', 'residentiel', 'vieux', 'vieux', g.pick(['residentiel', 'vieux', 'centre'])]) seeds.push({ x: g.range(0, 5.5), z: g.range(0, 7.5), t });
+  const city = { seed, N, waterX: (N - 1) * S, bounds: { x0: -11.5, x1: (N - 1) * S - 0.5, z0: -11.5, z1: N * S - 0.5 } };
+  const sc = (N / 8) * (N / 8);
+
+  // ambiance
+  const season = g.pick(['printemps', 'ete', 'automne', 'hiver']);
+  const time = g.pick(['matin', 'midi', 'midi', 'soir', 'nuit']);
+  const weather = g.pick({ printemps: ['clair', 'clair', 'pluie', 'brouillard'], ete: ['clair', 'clair', 'canicule', 'canicule', 'pluie'], automne: ['clair', 'pluie', 'pluie', 'brouillard'], hiver: ['clair', 'neige', 'neige', 'brouillard'] }[season]);
+  city.ambiance = { season, time, weather };
+
+  // rivière et ponts
+  city.river = null;
+  if (g.r() < 0.5) {
+    const j = g.int(1, N - 3), bridges = [N - 1];
+    const cand = [...Array(N - 1).keys()].sort(() => g.r() - 0.5);
+    for (const a of cand.slice(0, N >= 8 ? 3 : 2)) bridges.push(a);
+    city.river = { j, bridges };
+  }
+
+  // quartiers
+  const seeds = [{ x: g.range(0.3, 0.55) * (N - 2), z: g.range(0.3, 0.6) * N, t: 'centre' }];
+  for (const t of ['residentiel', 'residentiel', 'vieux', 'vieux', g.pick(['residentiel', 'vieux', 'centre'])]) seeds.push({ x: g.range(0, N - 2.5), z: g.range(0, N - 0.5), t });
   const type = [];
   for (let i = 0; i < N; i++) {
     type[i] = [];
     for (let j = 0; j < N; j++) {
-      if (i === 7) type[i][j] = 'eau';
-      else if (i === 6) type[i][j] = 'port';
-      else {
-        let best, bd = 1e9;
-        for (const s of seeds) { const d = Math.hypot(i - s.x, j - s.z) + g.r() * 0.6; if (d < bd) { bd = d; best = s.t; } }
-        type[i][j] = best;
-      }
+      if (i === N - 1) type[i][j] = 'eau';
+      else if (city.river && j === city.river.j) type[i][j] = 'riviere';
+      else if (i === N - 2) type[i][j] = 'port';
+      else { let best, bd = 1e9; for (const s of seeds) { const d = Math.hypot(i - s.x, j - s.z) + g.r() * 0.6; if (d < bd) { bd = d; best = s.t; } } type[i][j] = best; }
     }
   }
-  // lieux remarquables
-  const land = {}, used = new Set();
-  const free = (f) => { for (let k = 0; k < 300; k++) { const i = g.int(0, 5), j = g.int(0, N - 1), key = i + ',' + j; if (!used.has(key) && (!f || f(type[i][j]))) { used.add(key); return key; } } return null; };
-  let bb = null, bd = 1e9;
-  for (let i = 0; i < 6; i++) for (let j = 0; j < N; j++) if (type[i][j] === 'centre') { const d = Math.hypot(i - seeds[0].x, j - seeds[0].z); if (d < bd) { bd = d; bb = i + ',' + j; } }
-  if (bb) { used.add(bb); land[bb] = 'banque'; }
-  for (const [name, f] of [['commissariat'], ['fete', (t) => t !== 'centre'], ['stade'], ['parc'], ['parc'], ['parc', (t) => t === 'residentiel']]) { const k = free(f); if (k) land[k] = name; }
+  city.type = type;
+  const landBlock = (i, j) => i >= 0 && j >= 0 && i < N - 1 && j < N && type[i][j] !== 'eau' && type[i][j] !== 'riviere';
 
-  // passants
-  const people = [];
-  for (let id = 0; id < CFG.NPC_COUNT; id++) {
-    let bi, bj; do { bi = g.int(0, 6); bj = g.int(0, N - 1); } while (bi === 6 && g.r() < 0.5);
-    people.push({ id, x0: bi * S, z0: bj * S, s0: g.r() * 4 * (B - 3), dir: g.r() < 0.5 ? 1 : -1, sp: g.range(1.2, 2.0), idle: g.r() < 0.12, yaw0: g.r() * 6.28, look: randomLook(g) });
+  // lieux remarquables tirés dans le catalogue
+  const land = {}, used = new Set();
+  const free = (f) => { for (let k = 0; k < 400; k++) { const i = g.int(0, N - 3), j = g.int(0, N - 1), key = i + ',' + j; if (landBlock(i, j) && !used.has(key) && (!f || f(type[i][j]))) { used.add(key); return key; } } return null; };
+  const pool = ['banque', 'commissariat', 'fete', 'stade', 'mairie', 'hopital', 'gare', 'commercial', 'cinema', 'zoo', 'piscine', 'halle', 'chantier', 'cimetiere', 'universite'].sort(() => g.r() - 0.5);
+  const nLand = 5 + (N - 7) * 2 + g.int(0, 2);
+  const rule = { banque: (t) => t === 'centre', mairie: (t) => t === 'centre' || t === 'vieux', halle: (t) => t === 'vieux', commercial: (t) => t !== 'vieux', chantier: (t) => t === 'centre' || t === 'residentiel', cimetiere: (t) => t !== 'centre', zoo: (t) => t !== 'centre' };
+  for (const name of pool.slice(0, nLand)) { const k = free(rule[name]) || free(); if (k) land[k] = name; }
+  for (let k = 0; k < 2 + (N >= 8 ? 1 : 0); k++) { const b = free(k === 0 ? (t) => t === 'residentiel' : null); if (b) land[b] = 'parc'; }
+  city.land = land;
+  const blocksOf = (f) => { const out = []; for (let i = 0; i < N - 1; i++) for (let j = 0; j < N; j++) if (landBlock(i, j) && f(i, j)) out.push([i, j]); return out; };
+  const parks = blocksOf((i, j) => land[i + ',' + j] === 'parc');
+  const lmBlock = (name) => { const k = Object.keys(land).find((key) => land[key] === name); return k ? k.split(',').map(Number) : null; };
+
+  // maisons d'habitation où l'on peut se cacher (porte côté trottoir)
+  const houses = [], resTrees = [];
+  for (const [i, j] of blocksOf((i, j) => type[i][j] === 'residentiel' && !land[i + ',' + j])) {
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
+      const hx = i * S + 8 + a * 10, hz = j * S + 8 + b * 10;
+      if (g.r() < 0.15) { resTrees.push([hx, hz]); continue; }
+      const w = g.range(5.5, 7.5), d = g.range(5, 6.3), h = g.range(3.4, 5.2), ry = a ? Math.PI / 2 : -Math.PI / 2;
+      houses.push({ id: houses.length, i, j, hx, hz, ry, w, d, h, x: a ? i * S + B - 1.6 : i * S + 1.6, z: hz });
+    }
   }
-  for (const p of people) if (p.idle) { const q = perimPos(p, p.s0); p.ix = q.x; p.iz = q.z; }
+  city.houses = houses; city.resTrees = resTrees;
+
+  // camions-restaurants (et leur file d'attente)
+  const trucks = [];
+  for (const [i, j] of blocksOf((i, j) => type[i][j] === 'vieux' || type[i][j] === 'centre' || land[i + ',' + j] === 'parc').sort(() => g.r() - 0.5).slice(0, 3 + Math.round(2 * sc))) {
+    const x = i * S + g.range(6, B - 6), z = j * S - 1.4;
+    if (city.river && j === city.river.j + 1) continue;
+    trucks.push({ x, z, yaw: Math.PI, qx: x - 1.6, qz: j * S + 1.5 });
+  }
+  city.trucks = trucks;
+
+  // ---------- la foule ----------
+  const people = [];
+  const add = (p) => { p.id = people.length; p.look = adjustLook(p.look || randomLook(g), city.ambiance, g); people.push(p); return p; };
+  const loopBlocks = blocksOf(() => true);
+  const pickLoopBlock = () => { for (;;) { const [i, j] = g.pick(loopBlocks); if (i === N - 2 && g.r() < 0.5) continue; return [i, j]; } };
+  const nLoop = Math.round(210 * sc), nIdle = Math.round(18 * sc);
+  for (let k = 0; k < nLoop; k++) { const [i, j] = pickLoopBlock(); add({ kind: 'loop', x0: i * S, z0: j * S, s0: g.r() * 4 * (B - 3), dir: g.r() < 0.5 ? 1 : -1, sp: g.range(1.2, 2.0) }); }
+  for (let k = 0; k < nIdle; k++) { const [i, j] = pickLoopBlock(); const q = perimPos({ x0: i * S, z0: j * S, dir: 1 }, g.r() * 4 * (B - 3)); add({ kind: 'idle', ix: q.x, iz: q.z, yaw0: g.r() * 6.28, x0: i * S, z0: j * S }); }
+  // groupes qui discutent
+  for (let k = 0; k < Math.round(12 * sc); k++) {
+    const [i, j] = pickLoopBlock(); const c = perimPos({ x0: i * S, z0: j * S, dir: 1 }, g.r() * 4 * (B - 3)); const n = g.int(3, 5);
+    for (let m = 0; m < n; m++) { const a = (m / n) * 6.28 + g.r() * 0.3; add({ kind: 'group', ix: c.x + Math.cos(a) * 1.1, iz: c.z + Math.sin(a) * 1.1, yaw0: Math.atan2(Math.sin(a), -Math.cos(a)), x0: i * S, z0: j * S }); }
+  }
+  // files d'attente aux camions-restaurants
+  for (const tr of trucks) { const n = g.int(3, 7); for (let m = 0; m < n; m++) add({ kind: 'queue', ix: tr.qx - m * 1.05, iz: tr.qz + g.range(-0.15, 0.15), yaw0: 0, x0: Math.floor(tr.qx / S) * S, z0: Math.floor(tr.qz / S) * S }); }
+  // musiciens de rue et attroupements, enfants qui jouent, dans les parcs
+  for (const [i, j] of parks) {
+    const cx = i * S + B / 2, cz = j * S + B / 2;
+    if (g.r() < 0.7) { add({ kind: 'show', ix: cx + 5, iz: cz - 5, yaw0: g.r() * 6, perf: true, x0: i * S, z0: j * S }); for (let m = 0; m < g.int(5, 8); m++) { const a = m * 0.9 + g.r() * 0.3; add({ kind: 'show', ix: cx + 5 + Math.cos(a) * 2.6, iz: cz - 5 + Math.sin(a) * 2.6, yaw0: Math.atan2(Math.sin(a), -Math.cos(a)), x0: i * S, z0: j * S }); } }
+    for (let m = 0; m < g.int(3, 6); m++) { const l = randomLook(g); l.sc = 0.62; add({ kind: 'kid', cx: cx - 5 + g.range(-2, 2), cz: cz + 5 + g.range(-2, 2), r: g.range(2, 5), a0: g.r() * 6.28, w: g.range(0.5, 0.9) * (g.r() < 0.5 ? 1 : -1), look: l, x0: i * S, z0: j * S }); }
+  }
+  // joggeurs et touristes en groupe guidé : boucles de 2×2 pâtés
+  const superRects = [];
+  for (let i = 0; i < N - 3; i++) for (let j = 0; j < N - 1; j++) if ([0, 1].every((a) => [0, 1].every((b) => landBlock(i + a, j + b)))) superRects.push({ x0: i * S + 1.5, z0: j * S + 1.5, x1: (i + 1) * S + B - 1.5, z1: (j + 1) * S + B - 1.5 });
+  if (superRects.length) {
+    for (let k = 0; k < Math.round(10 * sc); k++) { const r = g.pick(superRects); add({ kind: 'jog', rect: r, s0: g.r() * 400, dir: g.r() < 0.5 ? 1 : -1, sp: g.range(3.2, 3.9), x0: Math.floor(r.x0 / S) * S, z0: Math.floor(r.z0 / S) * S }); }
+    for (let k = 0; k < 2; k++) {
+      const r = g.pick(superRects), s0 = g.r() * 400, dir = g.r() < 0.5 ? 1 : -1, n = g.int(6, 9);
+      for (let m = 0; m <= n; m++) { const l = randomLook(g); if (m === 0) { l.acc = 1; l.ucol = '#FFD23F'; } else if (g.r() < 0.5) { l.acc = 3; } add({ kind: 'tour', rect: r, s0, dir, sp: 1.0, lag: m === 0 ? 0 : 1.6 + Math.floor((m - 1) / 2) * 1.2, lat: m === 0 ? 0 : (m % 2 ? 0.6 : -0.6), look: l, x0: Math.floor(r.x0 / S) * S, z0: Math.floor(r.z0 / S) * S }); }
+    }
+  }
+
+  // promeneurs et pêcheurs sur les quais (le long de la mer et de la rivière)
+  const quays = [[city.waterX - 1.6, -8, city.waterX - 1.6, N * S - 16]];
+  if (city.river) { const z0 = city.river.j * S, z1 = z0 + B; quays.push([-8, z0 - 1.4, city.waterX - 16, z0 - 1.4], [-8, z1 + 1.4, city.waterX - 16, z1 + 1.4]); }
+  city.quays = quays;
+  for (const [x0, z0, x1, z1] of quays) {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    for (let k = 0; k < Math.round(len / 22); k++) add({ kind: 'quay', seg: [x0, z0, x1, z1], len, s0: g.r() * 2 * len, sp: g.range(1.0, 1.7), x0: Math.floor(x0 / S) * S, z0: Math.floor(z0 / S) * S });
+    for (let k = 0; k < Math.round(len / 70); k++) { const u = g.range(0.1, 0.9), l = randomLook(g); l.hat = 'cap'; add({ kind: 'idle', fish: true, ix: x0 + (x1 - x0) * u, iz: z0 + (z1 - z0) * u, yaw0: x0 === x1 ? 0 : (z0 < (city.river?.j ?? 0) * S ? -Math.PI / 2 : Math.PI / 2), look: l, x0: Math.floor(x0 / S) * S, z0: Math.floor(z0 / S) * S }); }
+  }
+
+  // ---------- événements de décor, tirés au sort ----------
+  const events = [];
+  const centre = blocksOf((i, j) => type[i][j] === 'centre' && !land[i + ',' + j]);
+  const vieux = blocksOf((i, j) => type[i][j] === 'vieux' && !land[i + ',' + j]);
+  const cand = [];
+  if (centre.length) cand.push('pointe');
+  if (lmBlock('mairie')) cand.push('mariage');
+  if (centre.length || vieux.length) cand.push('tournage');
+  if (vieux.length) cand.push('braderie');
+  if (superRects.length) cand.push('parade');
+  cand.push('accident', 'livraison');
+  if (parks.length) cand.push('concert');
+  if (lmBlock('stade')) cand.push('match');
+  const chosen = cand.sort(() => g.r() - 0.5).slice(0, Math.min(cand.length, g.int(5, 7)));
+  const slots = chosen.map((_, k) => 25 + (k / chosen.length) * 560 + g.range(0, 60)).sort(() => g.r() - 0.5);
+  const LABELS = { pointe: 'Heure de pointe au centre', mariage: 'Mariage à la mairie', tournage: 'Tournage de film', braderie: 'Braderie dans le vieux quartier', parade: 'Parade en ville', accident: 'Accident et dépanneuse', livraison: 'Livraison qui bloque une rue', concert: 'Concert au parc', match: 'Sortie du match au stade' };
+  const gather = (ev, n, spots, extra = {}) => { for (let m = 0; m < n; m++) { const [x, z, yaw] = spots(m); add({ kind: 'event', ev: ev.id, win: [ev.start, ev.end], ix: x, iz: z, yaw0: yaw, door: { x: x + (ev.dx || 0), z: z + (ev.dz || 0) }, x0: Math.floor(x / S) * S, z0: Math.floor(z / S) * S, ...extra }); } };
+  chosen.forEach((kind, k) => {
+    const start = Math.round(kind === 'match' ? g.range(430, 560) : slots[k]), dur = Math.round(g.range(90, 160));
+    const ev = { id: events.length, kind, label: LABELS[kind], start, end: start + dur };
+    if (kind === 'pointe') {
+      const n = Math.round(28 * sc);
+      for (let m = 0; m < n; m++) { const [i, j] = g.pick(centre); const l = randomLook(g); l.out = 'suit'; l.cOut = g.pick(OUTFITS.suit); if (g.r() < 0.6) l.acc = 2; add({ kind: 'loop', win: [start, start + dur], rush: true, x0: i * S, z0: j * S, s0: g.r() * 4 * (B - 3), dir: g.r() < 0.5 ? 1 : -1, sp: g.range(1.6, 2.1), look: l }); }
+      const [i, j] = centre[0]; ev.x = i * S + B / 2; ev.z = j * S + B / 2;
+    } else if (kind === 'mariage') {
+      const [i, j] = lmBlock('mairie'); ev.x = i * S + B / 2; ev.z = j * S + B - 1.5; ev.dz = 10;
+      gather(ev, 14, (m) => [i * S + 6 + (m % 7) * 2.2, j * S + B - (m < 7 ? 0.8 : 2.3), -Math.PI / 2]);
+    } else if (kind === 'tournage' || kind === 'braderie') {
+      const [i, j] = g.pick(kind === 'braderie' ? vieux : centre.concat(vieux)); ev.x = i * S + B / 2; ev.z = j * S + 1.5; ev.dz = -9;
+      const n = kind === 'braderie' ? 18 : 9;
+      gather(ev, n, (m) => [i * S + 3 + (m / n) * (B - 6) + g.range(-0.4, 0.4), j * S + g.range(0.6, 2.4), g.r() * 6.28]);
+    } else if (kind === 'parade') {
+      const r = g.pick(superRects), s0 = g.r() * 300; ev.rect = r; ev.s0 = s0; ev.x = (r.x0 + r.x1) / 2; ev.z = (r.z0 + r.z1) / 2;
+      for (let m = 0; m < 16; m++) { const l = randomLook(g); l.out = g.pick(['hoodie', 'dress', 'tshirt']); l.cOut = g.pick(OUTFITS[l.out]); add({ kind: 'tour', win: [start, start + dur], rect: r, s0, dir: 1, sp: 1.1, lag: 5 + Math.floor(m / 3) * 1.3, lat: ((m % 3) - 1) * 0.8, look: l, x0: Math.floor(r.x0 / S) * S, z0: Math.floor(r.z0 / S) * S }); }
+    } else if (kind === 'accident' || kind === 'livraison') {
+      const a = g.int(1, N - 2), b = g.int(1, N - 1); ev.x = Kf(a); ev.z = Kf(b); ev.axis = g.r() < 0.5 ? 'x' : 'z';
+      if (city.river && (b === city.river.j || b === city.river.j + 1)) ev.z = Kf(b === city.river.j ? b - 1 : b + 1 > N ? b - 2 : b + 1);
+      if (kind === 'accident') { ev.dx = 8; gather(ev, 8, (m) => [ev.x + 7.5 + (m % 4) * 1.1, ev.z + 7.5 + Math.floor(m / 4) * 1.2, Math.PI * 0.75]); }
+    } else if (kind === 'concert') {
+      const [i, j] = g.pick(parks); ev.x = i * S + B / 2; ev.z = j * S + 6; ev.dz = -9;
+      gather(ev, Math.round(22 * sc) + 6, (m) => [i * S + 5 + (m % 8) * 2.1 + g.range(-0.3, 0.3), j * S + 11 + Math.floor(m / 8) * 2 + g.range(-0.3, 0.3), Math.PI / 2], { dance: true });
+    } else if (kind === 'match') {
+      const [i, j] = lmBlock('stade'); ev.x = i * S + B / 2; ev.z = j * S + B / 2;
+      for (let m = 0; m < Math.round(26 * sc); m++) { const bi = Math.max(0, Math.min(N - 3, i + g.int(-1, 1))), bj = Math.max(0, Math.min(N - 1, j + g.int(-1, 1))); if (!landBlock(bi, bj)) continue; const l = randomLook(g); l.out = 'hoodie'; l.cOut = g.pick(['#FF5A5F', '#3A86FF']); l.hat = g.r() < 0.5 ? 'beanie' : 'cap'; l.cHat = l.cOut; add({ kind: 'loop', win: [start, start + dur], rush: true, x0: bi * S, z0: bj * S, s0: g.r() * 4 * (B - 3), dir: g.r() < 0.5 ? 1 : -1, sp: g.range(1.5, 2.1), look: l }); }
+    }
+    events.push(ev);
+  });
+  city.events = events.sort((a, b) => a.start - b.start);
+  city.people = people;
+  for (const p of people) if (p.kind === 'idle' || p.kind === 'group' || p.kind === 'queue' || p.kind === 'show' || p.kind === 'event') { p.ix ??= 0; p.iz ??= 0; }
 
   // voitures garées le long des trottoirs
   const parked = [];
   const TYPES = [['sedan', 34], ['compact', 22], ['taxi', 8], ['van', 10], ['pickup', 8], ['sport', 8], ['icecream', 3]];
   const pickType = () => { let r = g.r() * 93; for (const [k, w] of TYPES) { if ((r -= w) < 0) return k; } return 'sedan'; };
   const COLS = ['#FF5A5F', '#3DDC97', '#3A86FF', '#FFD23F', '#F4F1E8', '#B39DDB', '#FF9F1C', '#F15BB5', '#2B2D42', '#06D6A0'];
-  for (let tries = 0; parked.length < CFG.PARKED_CARS && tries < 500; tries++) {
-    const axis = g.r() < 0.5 ? 'x' : 'z', k = g.int(0, axis === 'x' ? 8 : 7), side = g.r() < 0.5 ? 1 : -1;
-    const along = g.range(0, 7) * S + g.range(10, S - 10) - R / 2;
-    const line = Kf(k);
-    if (axis === 'x' && (along < -2 || along > 258)) continue;
-    if (axis === 'z' && (along < -2 || along > 298)) continue;
+  const nPark = Math.round(CFG.PARKED_CARS * sc);
+  for (let tries = 0; parked.length < nPark && tries < 800; tries++) {
+    const axis = g.r() < 0.5 ? 'x' : 'z', k = g.int(0, axis === 'x' ? N : N - 1), side = g.r() < 0.5 ? 1 : -1;
+    const along = g.int(0, N - 2) * S + g.range(8, S - 8) - R / 2, line = Kf(k);
+    if (axis === 'x' && (along < -2 || along > city.waterX - 8)) continue;
+    if (axis === 'z' && (along < -2 || along > N * S - 8)) continue;
     const x = axis === 'x' ? along : line + side * 4.6, z = axis === 'x' ? line + side * 4.6 : along;
-    if (parked.some((c) => Math.hypot(c.x - x, c.z - z) < 7)) continue;
+    if (isWater(city, x, z) || isWater(city, x + 3, z) || isWater(city, x - 3, z) || isWater(city, x, z + 3) || isWater(city, x, z - 3)) continue;
+    if (parked.some((c) => Math.hypot(c.x - x, c.z - z) < 7) || trucks.some((c) => Math.hypot(c.x - x, c.z - z) < 8)) continue;
     const yaw = axis === 'x' ? (side > 0 ? 0 : Math.PI) : (side > 0 ? Math.PI / 2 : -Math.PI / 2);
     const type = pickType();
     parked.push({ id: parked.length, x, z, yaw, type, color: type === 'taxi' ? '#FFD23F' : type === 'icecream' ? '#F7A8C8' : g.pick(COLS) });
   }
-  return { seed, type, land, people, parked };
+  city.parked = parked;
+  return city;
+}
+
+// Les événements en cours et à venir, pour l'affichage
+export function cityEvents(city, t) {
+  return { now: city.events.filter((e) => t >= e.start && t < e.end), next: city.events.find((e) => e.start > t) || null };
+}
+export function ambianceText(city) {
+  const a = city.ambiance;
+  return `${SEASON_NAMES[a.season]} · ${TIME_NAMES[a.time]} · ${WEATHER_NAMES[a.weather]}`;
 }
 
 // ---------- passants : position en fonction pure du temps ----------
@@ -125,12 +293,44 @@ export function perimPos(p, s) {
   const pts = [[p.x0 + o + u, p.z0 + o, 0], [p.x0 + B - o, p.z0 + o + u, -Math.PI / 2], [p.x0 + B - o - u, p.z0 + B - o, Math.PI], [p.x0 + o, p.z0 + B - o - u, Math.PI / 2]][seg];
   return { x: pts[0], z: pts[1], yaw: pts[2] + (p.dir < 0 ? Math.PI : 0) };
 }
-export function npcPos(p, t) {
-  if (p.idle) return { x: p.ix, z: p.iz, yaw: p.yaw0, moving: false };
-  const q = perimPos(p, p.s0 + p.sp * p.dir * t); q.moving = true; return q;
+export function rectPos(r, s, dir) {
+  const w = r.x1 - r.x0, h = r.z1 - r.z0, P = 2 * (w + h);
+  s = ((s % P) + P) % P;
+  let q;
+  if (s < w) q = [r.x0 + s, r.z0, 0];
+  else if (s < w + h) q = [r.x1, r.z0 + s - w, -Math.PI / 2];
+  else if (s < 2 * w + h) q = [r.x1 - (s - w - h), r.z1, Math.PI];
+  else q = [r.x0, r.z1 - (s - 2 * w - h), Math.PI / 2];
+  return { x: q[0], z: q[1], yaw: q[2] + (dir < 0 ? Math.PI : 0) };
 }
+const ENTER = 5;
+export function npcPos(p, t) {
+  if (p.win && (t < p.win[0] || t > p.win[1])) return { x: p.ix ?? p.x0, z: p.iz ?? p.z0, yaw: 0, moving: false, hidden: true };
+  let q;
+  if (p.kind === 'loop') { q = perimPos(p, p.s0 + p.sp * p.dir * t); q.moving = true; }
+  else if (p.kind === 'jog' || p.kind === 'tour') {
+    q = rectPos(p.rect, p.s0 + p.sp * p.dir * t - (p.lag || 0) * p.dir, p.dir); q.moving = true;
+    if (p.lat) { q.x += Math.sin(q.yaw) * p.lat; q.z += Math.cos(q.yaw) * p.lat; }
+  } else if (p.kind === 'quay') {
+    const [x0, z0, x1, z1] = p.seg, L = p.len, s = (((p.s0 + p.sp * t) % (2 * L)) + 2 * L) % (2 * L), back = s > L, u = (back ? 2 * L - s : s) / L;
+    q = { x: x0 + (x1 - x0) * u, z: z0 + (z1 - z0) * u, yaw: Math.atan2(-(z1 - z0), x1 - x0) + (back ? Math.PI : 0), moving: true };
+  } else if (p.kind === 'kid') {
+    const a = p.a0 + p.w * t; q = { x: p.cx + Math.cos(a) * p.r, z: p.cz + Math.sin(a) * p.r, yaw: Math.atan2(-Math.cos(a) * p.w, -Math.sin(a) * p.w), moving: true };
+  } else q = { x: p.ix, z: p.iz, yaw: p.yaw0, moving: false };
+  if (p.win) {
+    // arrivée et départ : les passants d'un événement arrivent à pied, ceux d'une heure de pointe sortent des immeubles
+    const from = p.door || (p.rush ? { x: p.x0 + B / 2, z: p.z0 + B / 2 } : null);
+    if (from) {
+      const k = Math.min((t - p.win[0]) / ENTER, (p.win[1] - t) / ENTER);
+      if (k < 1) { const e = Math.max(0, k); q = { x: from.x + (q.x - from.x) * e, z: from.z + (q.z - from.z) * e, yaw: Math.atan2(-(q.z - from.z), q.x - from.x) + ((t - p.win[0]) / ENTER < 1 ? 0 : Math.PI), moving: true }; }
+    }
+  }
+  return q;
+}
+// Peut être la cible d'un contrat : un adulte, présent toute la partie
+export const canBeTarget = (p) => !p.win && p.kind !== 'kid' && (p.look.sc || 1) >= 1;
 export function districtAt(city, x, z) {
-  const i = clamp(Math.floor((x + R / 2) / S), 0, N - 1), j = clamp(Math.floor((z + R / 2) / S), 0, N - 1);
+  const N = city.N, i = clamp(Math.floor((x + R / 2) / S), 0, N - 1), j = clamp(Math.floor((z + R / 2) / S), 0, N - 1);
   return city.land[i + ',' + j] === 'parc' ? 'parc' : city.type[i][j];
 }
 
@@ -139,29 +339,43 @@ export function lights(t) {
   const ph = ((t % CFG.LIGHT_CYCLE) + CFG.LIGHT_CYCLE) % CFG.LIGHT_CYCLE;
   return { ew: ph < 5, ns: ph >= 6 && ph < 11, ewAmber: ph >= 5 && ph < 6, nsAmber: ph >= 11 };
 }
-export function intersectionAt(x, z) {
+export function intersectionAt(x, z, N = 8) {
   const a = Math.round((x + R / 2) / S), b = Math.round((z + R / 2) / S);
-  if (a < 0 || a > 7 || b < 0 || b > 8) return null;
+  if (a < 0 || a > N - 1 || b < 0 || b > N) return null;
   return Math.abs(x - Kf(a)) < R / 2 && Math.abs(z - Kf(b)) < R / 2 ? a * 16 + b : null;
 }
 
-// ---------- collisions ----------
+// ---------- eau, collisions ----------
+export function isWater(city, x, z) {
+  if (x > city.waterX) return true;
+  const rv = city.river; if (!rv || x < -12) return false;
+  const z0 = rv.j * S; if (z < z0 || z > z0 + B) return false;
+  const a = Math.round((x + R / 2) / S);
+  return !(Math.abs(x - Kf(a)) < R / 2 && rv.bridges.includes(a));
+}
 function lot(city, x, z, m) {
-  const i = Math.floor(x / S), j = Math.floor(z / S);
+  const N = city.N, i = Math.floor(x / S), j = Math.floor(z / S);
   if (i < 0 || j < 0 || i >= N || j >= N) return false;
   const lx = x - i * S, lz = z - j * S;
   if (lx >= B || lz >= B) return false;
   return lx > m && lx < B - m && lz > m && lz < B - m ? city.land[i + ',' + j] || city.type[i][j] : false;
 }
 export function walkBlocked(city, x, z) {
-  if (x < CITY_BOUNDS.x0 || z < CITY_BOUNDS.z0 || z > CITY_BOUNDS.z1 || x > CITY_BOUNDS.x1) return true;
+  const b = city.bounds;
+  if (x < b.x0 || z < b.z0 || z > b.z1 || x > b.x1) return true;
+  if (isWater(city, x, z)) return true;
   const l = lot(city, x, z, 3);
-  return !!l && l !== 'parc';
+  return !!l && !WALKABLE.has(l);
 }
 export function carBlocked(city, x, z) {
-  if (x < CITY_BOUNDS.x0 || z < CITY_BOUNDS.z0 || z > CITY_BOUNDS.z1) return true;
-  if (x > CFG.WATER_X) return false;
+  const b = city.bounds;
+  if (x < b.x0 || z < b.z0 || z > b.z1) return true;
+  if (isWater(city, x, z)) return false;
   return !!lot(city, x, z, 2.2);
+}
+export function nearestWalkable(city, x, z) {
+  for (let r = 0; r < 40; r += 1.5) for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (!walkBlocked(city, px, pz)) return { x: px, z: pz }; }
+  return { x: 1.5, z: 1.5 };
 }
 
 // ---------- physique de voiture (arcade) ----------

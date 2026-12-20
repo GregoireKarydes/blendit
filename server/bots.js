@@ -2,12 +2,17 @@
 // et n'utilisent que ce qu'un humain voit à l'écran : pas de triche sur l'identité des joueurs.
 // Ils imitent un humain : temps de réaction variables, hésitations, petits détours, erreurs selon le niveau.
 import { CFG } from '../shared/config.js';
-import { npcPos, stepCar, walkBlocked, Kf, traitKey } from '../shared/city.js';
+import { npcPos, stepCar, walkBlocked, Kf, traitKey, isWater } from '../shared/city.js';
 
 const { S, B } = CFG;
-const LX = [], LZ = [];
-for (let i = 0; i < 7; i++) LX.push(i * S + 1.5, i * S + B - 1.5);
-for (let j = 0; j < 8; j++) LZ.push(j * S + 1.5, j * S + B - 1.5);
+// lignes de trottoir de la ville (dépend de sa taille et de la rivière)
+function lines(city) {
+  if (city._lines) return city._lines;
+  const LX = [], LZ = [];
+  for (let i = 0; i < city.N - 1; i++) LX.push(i * S + 1.5, i * S + B - 1.5);
+  for (let j = 0; j < city.N; j++) if (!city.river || j !== city.river.j) LZ.push(j * S + 1.5, j * S + B - 1.5);
+  return (city._lines = { LX, LZ });
+}
 const nearest = (arr, v) => arr.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
 const wrap = (a) => ((a + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -28,7 +33,27 @@ const LV = {
 };
 
 // Itinéraire à pied le long des trottoirs (lignes à 1,5 m du bord des pâtés), comme les passants.
-function sidewalkRoute(p, t) {
+// S'il faut traverser la rivière, on passe par le pont le plus proche.
+function clearLine(city, a, b) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.8);
+  for (let k = 1; k <= n; k++) if (walkBlocked(city, a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n)) return false;
+  return true;
+}
+function sidewalkRoute(p, t, city) {
+  if (Math.hypot(t.x - p.x, t.z - p.z) < 14 && clearLine(city, p, t)) return [{ x: t.x, z: t.z }]; // tout près : on y va tout droit
+  const rv = city.river;
+  if (rv) {
+    const z0 = rv.j * S - 3, z1 = rv.j * S + B + 3, side = (z) => (z < rv.j * S + B / 2 ? 0 : 1);
+    if (side(p.z) !== side(t.z)) {
+      const bx = rv.bridges.filter((a) => a < city.N - 1).map(Kf).reduce((a, b) => (Math.abs(b - (p.x + t.x) / 2) < Math.abs(a - (p.x + t.x) / 2) ? b : a), Kf(0));
+      const near = side(p.z) ? z1 : z0, far = side(p.z) ? z0 : z1;
+      return sidewalkLeg(p, { x: bx + 7.5, z: near }, city).concat([{ x: bx, z: near }, { x: bx, z: far }, { x: bx + 7.5, z: far }], sidewalkLeg({ x: bx + 7.5, z: far }, t, city));
+    }
+  }
+  return sidewalkLeg(p, t, city);
+}
+function sidewalkLeg(p, t, city) {
+  const { LX, LZ } = lines(city);
   const pts = [];
   const onX = LX.some((x) => Math.abs(x - p.x) < 0.6), xMid = nearest(LX, t.x), zMid = nearest(LZ, t.z);
   let x = p.x, z = p.z;
@@ -48,19 +73,33 @@ export class VoyouBot {
   }
   receive(m) {
     const t = this.g.t;
-    if (m.type === 'contract' && m.contract) { this.plan = chance(m.contract.method === 'plongeon' ? this.L.plongeonP : this.L.plongeonP * 0.35) ? { kind: 'getCar' } : null; this.readyAt = null; this.waitSince = null; this.path = []; this.thinkUntil = t + humanDelay(this.L.react + 1.5) + (chance(this.L.distract) ? rand(10, 35) : 0); } // le temps de lire le contrat
+    if (m.type === 'contract' && m.contract) {
+      const meth = m.contract.method; this.method = meth;
+      this.burnPlan = meth === 'incendie' && chance(this.L.plongeonP + 0.15);
+      this.bombPlan = meth === 'bombe' && chance(this.L.plongeonP + 0.15); this.bombGiveUp = t + rand(45, 75);
+      this.plan = !this.bombPlan && (this.burnPlan || chance(meth === 'plongeon' ? this.L.plongeonP + 0.2 : this.L.plongeonP * 0.3)) ? { kind: 'getCar' } : null; this.readyAt = null; this.waitSince = null; this.path = []; this.thinkUntil = t + humanDelay(this.L.react + 1.5) + (chance(this.L.distract) ? rand(10, 35) : 0); } // le temps de lire le contrat
     if (m.type === 'you') {
       if (m.mode === 'car') { this.drivePlan = null; this.stuck = 0; }
       else if (this.plan && this.plan.kind === 'drive') this.plan = null; // voiture garée près de la cible : place au kidnapping
       else { this.p.x = m.x; this.p.z = m.z; this.path = []; this.pauseUntil = t + humanDelay(1); }
+      if (m.hidden) this.hideUntil = t + rand(...{ facile: [12, 45], moyen: [7, 20], fort: [4, 12] }[this.lv]);
+      if (m.kicked) { (this.bad || (this.bad = new Map())).set(m.house ?? this.lastHouse, t + 200); this.fleeUntil = t + rand(5, 9); this.fleeGoal = this.farPoint(); this.running = this.lv === 'facile'; }
     }
+    if (m.type === 'ev' && m.kind === 'cooldown') this.pauseUntil = t + Math.min(3, m.left);
     if (m.type === 'ev' && m.kind === 'denounce' && m.me) {
-      if (this.lv !== 'facile' || chance(0.4)) { this.fleeUntil = t + rand(8, 14); this.fleeGoal = this.farPoint(); this.path = []; if (this.lv === 'facile') this.running = true; }
+      const h = this.nearHouse(45);
+      if (h && chance(this.lv === 'facile' ? 0.3 : 0.6)) { this.hideGoal = h; this.path = []; }
+      else if (this.lv !== 'facile' || chance(0.4)) { this.fleeUntil = t + rand(8, 14); this.fleeGoal = this.farPoint(); this.path = []; if (this.lv === 'facile') this.running = true; }
     }
   }
   farPoint() {
     const a = Math.random() * 6.28, r = rand(60, 110);
-    return { x: Math.max(2, Math.min(254, this.p.x + Math.cos(a) * r)), z: Math.max(2, Math.min(296, this.p.z + Math.sin(a) * r)) };
+    const c = this.g.city; return { x: Math.max(2, Math.min(c.waterX - 14, this.p.x + Math.cos(a) * r)), z: Math.max(2, Math.min(c.N * S - 10, this.p.z + Math.sin(a) * r)) };
+  }
+  nearHouse(r) {
+    let best = null, bd = r;
+    for (const h of this.g.houses) { if (h.guest != null || (this.bad && this.bad.get(h.id) > this.g.t)) continue; const d = Math.hypot(h.x - this.p.x, h.z - this.p.z); if (d < bd) { bd = d; best = h; } }
+    return best;
   }
   act(a, extra) { this.g.message(this.p.id, { type: 'act', a, x: this.p.x, z: this.p.z, ...(extra || {}) }); }
   witnesses(x, z, r, skip) {
@@ -70,8 +109,18 @@ export class VoyouBot {
   freeCarNear(x, z, r) { return this.g.freeCarNear(x, z, r); }
   tick(dt, t) {
     const p = this.p; if (p.arrested || p.role !== 'voyou') return;
+    if (p.hidden) { if (t > (this.hideUntil || 0)) this.act('exit'); return; }
     if (p.mode === 'car') return this.drive(dt, t);
     if (t < this.pauseUntil) return this.sendState(false);
+    if (this.burnCar != null) { const car = this.g.cars[this.burnCar]; this.burnCar = null; if (car && Math.hypot(car.x - p.x, car.z - p.z) < CFG.ACT_RANGE) { this.pauseUntil = t + humanDelay(1); this.fleeUntil = t + rand(6, 10); this.fleeGoal = this.farPoint(); return this.act('burn', { carId: car.id }); } }
+    if (this.hideGoal) {
+      const h = this.hideGoal;
+      if (h.guest != null) this.hideGoal = null;
+      else if (Math.hypot(h.x - p.x, h.z - p.z) < CFG.HOUSE_RANGE - 0.5) { this.hideGoal = null; this.lastHouse = h.id; return this.act('hide', { house: h.id }); }
+      else { if (!this.path.length || t > this.replanAt) { this.path = sidewalkRoute(p, h, this.g.city); this.replanAt = t + 6; } return this.walk(dt, t); }
+    }
+    // de temps en temps, un bot discret va se cacher pour faire retomber la chaleur
+    if (p.heat >= 3 && !this.hideGoal && t > (this.nextHideT || 0) && chance(dt * (this.lv === 'fort' ? 0.05 : 0.02))) { this.nextHideT = t + 90; const h = this.nearHouse(30); if (h) { this.hideGoal = h; this.path = []; } }
     // humeur : petites pauses et regards autour comme un humain qui réfléchit
     if (t > this.nextMood) {
       this.nextMood = t + rand(4, 9);
@@ -82,18 +131,38 @@ export class VoyouBot {
     const c = p.contract;
     if (t < this.fleeUntil && this.fleeGoal) goal = this.fleeGoal;
     else if (this.pettyAt < t && this.wantsPetty(t)) { const car = this.freeCarNear(p.x, p.z, 4); if (car) { this.petty = true; return this.act('enter', { carId: car.id }); } const far = this.freeCarNear(p.x, p.z, 25); if (far) goal = { x: far.x, z: far.z }; else this.pettyAt = t + rand(15, 30); }
-    else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t) && this.plan && this.plan.kind === 'getCar') {
-      // préparer un plongeon : prendre une voiture et la garer près de la cible
-      const tq = npcPos(this.g.city.people[c.target], t);
-      let car = this.plan.carId != null ? this.g.cars[this.plan.carId] : null;
-      if (!car || car.driver != null || car.sinking || car.trunk != null) {
-        car = this.freeCarNear(tq.x, tq.z, 60) || this.freeCarNear(p.x, p.z, 45);
-        if (!car) this.plan = null; else this.plan.carId = car.id;
+    else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t) && this.plan && this.plan.kind === 'getCar' && !(p.cd.kidnap > t)) {
+      // embuscade : repérer une voiture garée sur le chemin de la cible, l'attendre, et la mettre dans le coffre
+      const P = this.plan, tgt = this.g.city.people[c.target];
+      let car = P.carId != null ? this.g.cars[P.carId] : null;
+      if (!car || car.driver != null || car.wreck || car.trunk != null || car.burnT >= 0 || t > P.until) {
+        car = null;
+        for (let k = 2; k <= 44 && !car; k += 3) { const f = npcPos(tgt, t + k), cc = this.freeCarNear(f.x, f.z, 5.5); if (cc && Math.hypot(cc.x - p.x, cc.z - p.z) / 2 < k + 4) { car = cc; P.until = t + k + 10; } }
+        P.carId = car ? car.id : null; if (!car) { P.fails = (P.fails || 0) + 1; if (P.fails > 3) this.plan = null; }
       }
-      if (car) { if (Math.hypot(car.x - p.x, car.z - p.z) < CFG.ENTER_CAR_RANGE - 0.4) { this.plan = { kind: 'drive' }; return this.act('enter', { carId: car.id }); } goal = { x: car.x, z: car.z }; }
+      if (car) {
+        const tq = npcPos(tgt, t), dT = Math.hypot(tq.x - p.x, tq.z - p.z), dC = Math.hypot(car.x - p.x, car.z - p.z);
+        if (dC < 4) {
+          if (dT < CFG.KIDNAP_RANGE + 0.6) { strike = this.tryStrike(t, tq, c, true); if (strike) this.plan = null; }
+          if (!strike) return this.sendState(false); // on attend, l'air de rien, près de la voiture
+        } else goal = { x: car.x, z: car.z };
+      }
+    }
+    else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t) && this.bombPlan && !(p.cd.bombe > t) && (t < this.bombGiveUp || (this.bombPlan = false))) {
+      // voiture piégée : repérer une voiture garée là où la cible passera dans une dizaine de secondes
+      const fut = npcPos(this.g.city.people[c.target], t + CFG.BOMB_TIMER + 1);
+      let car = this.bombCar != null ? this.g.cars[this.bombCar] : null;
+      if (!car || car.driver != null || car.wreck || !(t < this.bombCarUntil)) { car = this.freeCarNear(fut.x, fut.z, 9); this.bombCar = car ? car.id : null; this.bombCarUntil = t + 6; }
+      if (!car) goal = fut;
+      else if (Math.hypot(car.x - p.x, car.z - p.z) < CFG.ACT_RANGE - 0.4) {
+        const at = npcPos(this.g.city.people[c.target], t + CFG.BOMB_TIMER);
+        if (Math.hypot(at.x - car.x, at.z - car.z) < CFG.BOMB_RADIUS - 1 && !this.camNear(p.x, p.z)) { this.bombPlan = false; this.bombCar = null; this.fleeUntil = t + 9; this.fleeGoal = this.farPoint(); return this.act('bomb', { carId: car.id }); }
+        this.bombCar = null; return this.sendState(false);
+      } else goal = { x: car.x, z: car.z };
     }
     else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t)) {
       const tq = npcPos(this.g.city.people[c.target], t), d = Math.hypot(tq.x - p.x, tq.z - p.z);
+      if (d < CFG.PUSH_RANGE && (this.method === 'pousser' || chance(0.3)) && this.g.nearWater(tq.x, tq.z, CFG.PUSH_WATER) && !(p.cd.pousser > t) && this.witnesses(tq.x, tq.z, CFG.METHODS.pousser.noise, c.target) <= this.L.maxWit + 1) { this.pauseUntil = t + humanDelay(0.8); return this.act('push'); }
       if (d < CFG.KNIFE_RANGE + (this.lv === 'facile' ? 0.6 : -0.2)) strike = this.tryStrike(t, tq, c);
       // viser là où la cible va être, comme un joueur qui lui coupe la route
       const ahead = d > 4 ? npcPos(this.g.city.people[c.target], t + Math.min(6, d / Math.max(1, this.speed))) : tq;
@@ -101,13 +170,15 @@ export class VoyouBot {
       this.closing = d < 15;
       this.running = d > 50 && chance(this.L.runP * dt * 2) ? true : d < 25 ? false : this.running;
     } else if (!this.loiter || t > this.loiter.until) {
+      const { LX, LZ } = lines(this.g.city);
       this.loiter = { x: nearest(LX, p.x + rand(-40, 40)), z: nearest(LZ, p.z + rand(-40, 40)), until: t + rand(8, 20) }; this.path = [];
     }
     if (!goal && this.loiter) goal = this.loiter;
     if (strike || !goal) return this.sendState(false);
-    if (!this.path.length || t > this.replanAt) {
-      this.path = this.lv === 'facile' && chance(0.5) ? [{ x: goal.x, z: goal.z }] : sidewalkRoute(p, goal); // un débutant coupe souvent tout droit
-      this.replanAt = t + rand(0.8, 1.6);
+    const gd = this.pathGoal ? Math.hypot(goal.x - this.pathGoal.x, goal.z - this.pathGoal.z) : 1e9, near = Math.hypot(goal.x - p.x, goal.z - p.z) < 15;
+    if (!this.path.length || gd > (near ? 1.5 : 6) || t > this.replanAt) {
+      this.path = this.lv === 'facile' && chance(0.5) && !this.g.city.river ? [{ x: goal.x, z: goal.z }] : sidewalkRoute(p, goal, this.g.city); // un débutant coupe souvent tout droit
+      this.pathGoal = { x: goal.x, z: goal.z }; this.replanAt = t + (near ? rand(0.8, 1.6) : rand(5, 8));
     }
     this.walk(dt, t);
   }
@@ -118,7 +189,7 @@ export class VoyouBot {
     if (urgent || chance(L.pettyP * 0.02)) return true;
     this.pettyAt = t + rand(10, 25); return false;
   }
-  tryStrike(t, tq, c) {
+  tryStrike(t, tq, c, forceKidnap) {
     const L = this.L, p = this.p;
     if (this.readyAt == null) this.readyAt = t + humanDelay(L.react);
     if (t < this.readyAt) return false;
@@ -126,7 +197,7 @@ export class VoyouBot {
     const waited = t - this.waitSince;
     if (L.camAvoid && this.camNear(p.x, p.z) && waited < L.patience * 1.5) return false;
     const car = this.freeCarNear(p.x, p.z, CFG.KIDNAP_CAR_RANGE - 0.5);
-    const wantPlongeon = car && (c.method === 'plongeon' ? chance(0.9) : chance(L.plongeonP * 0.5));
+    const wantPlongeon = car && !(p.cd.kidnap > t) && (forceKidnap || (c.method === 'plongeon' || this.burnPlan ? chance(0.9) : chance(L.plongeonP * 0.5)));
     const noise = wantPlongeon ? CFG.KIDNAP_NOISE : CFG.METHODS.couteau.noise;
     const w = this.witnesses(tq.x, tq.z, noise, c.target);
     const ok = w <= L.maxWit || (waited > L.patience && w <= L.maxWit + 2) || waited > L.patience * 2.5;
@@ -134,7 +205,7 @@ export class VoyouBot {
     this.readyAt = null; this.waitSince = null;
     if (chance(L.missP)) { this.readyAt = t + rand(1, 3); this.pauseUntil = t + rand(0.5, 1.5); return true; } // hésitation au dernier moment
     if (wantPlongeon) { this.jumpPlan = !chance(L.jumpMiss); this.act('kidnap'); }
-    else this.act('knife');
+    else { if (p.cd.couteau > t) return false; this.act('knife'); }
     return true;
   }
   walk(dt, t) {
@@ -143,7 +214,7 @@ export class VoyouBot {
       const w = this.path[0], dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
       if (d < 0.3) { this.path.shift(); continue; }
       const s = Math.min(move, d), nx = p.x + dx / d * s, nz = p.z + dz / d * s;
-      if (walkBlocked(this.g.city, nx, nz)) { this.path = sidewalkRoute(p, this.path[this.path.length - 1]); this.replanAt = t + 1; break; }
+      if (walkBlocked(this.g.city, nx, nz)) { if (this.lastBlock && t - this.lastBlock < 0.3) { this.path = []; this.loiter = null; break; } this.lastBlock = t; this.path = sidewalkRoute(p, this.path[this.path.length - 1], this.g.city); this.replanAt = t + 1; break; }
       p.x = nx; p.z = nz; p.yaw = Math.atan2(-dz, dx); move -= s;
     }
     // léger balancement latéral : personne ne marche parfaitement droit
@@ -156,18 +227,23 @@ export class VoyouBot {
   drive(dt, t) {
     const p = this.p, car = this.g.cars[p.carId]; if (!car || car.sinking) return;
     if (!this.drivePlan) {
-      const kz = Math.max(0, Math.min(8, Math.round((car.z + CFG.R / 2) / S))), roadZ = Kf(kz);
+      const N = this.g.city.N, wx = this.g.city.waterX;
+      const kz = Math.max(0, Math.min(N, Math.round((car.z + CFG.R / 2) / S))), roadZ = Kf(kz);
       const onH = Math.abs(car.z - roadZ) < 7;
       const c = p.contract;
       if (car.trunk == null && this.plan && this.plan.kind === 'drive' && c && !this.g.dead.has(c.target)) {
         const tq = npcPos(this.g.city.people[c.target], t);
-        const xk = Kf(Math.max(0, Math.min(7, Math.round((tq.x + CFG.R / 2) / S)))), zk = Kf(Math.max(0, Math.min(8, Math.round((tq.z + CFG.R / 2) / S))));
+        const xk = Kf(Math.max(0, Math.min(N - 1, Math.round((tq.x + CFG.R / 2) / S)))), zk = Kf(Math.max(0, Math.min(N, Math.round((tq.z + CFG.R / 2) / S))));
         this.drivePlan = { kind: 'joyride', pts: (onH ? [] : [{ x: car.x, z: roadZ + 2.6 }]).concat([{ x: xk, z: roadZ + 2.6 }, { x: xk, z: zk }]), until: t + 40 };
+      } else if (car.trunk != null && this.burnPlan) {
+        // s'éloigner un peu, se garer, sortir et mettre le feu
+        const kx = Math.max(0, Math.min(N - 2, Math.round((car.x + CFG.R / 2) / S + (chance(0.5) ? 1 : -1))));
+        this.drivePlan = { kind: 'joyride', pts: (onH ? [] : [{ x: car.x, z: roadZ + 2.6 }]).concat([{ x: Kf(kx), z: roadZ + 2.6 }]), until: t + rand(8, 14) };
       } else if (car.trunk != null) {
-        this.drivePlan = { kind: 'port', pts: (onH ? [] : [{ x: car.x, z: roadZ + 2.6 }]).concat([{ x: 230, z: roadZ + 2.6 }, { x: 300, z: roadZ + 2.6 }]),
-          jumpX: (this.lv === 'fort' ? 251 : this.lv === 'moyen' ? rand(244, 252) : rand(236, 262)) };
+        this.drivePlan = { kind: 'port', pts: (onH ? [] : [{ x: car.x, z: roadZ + 2.6 }]).concat([{ x: wx - 36, z: roadZ + 2.6 }, { x: wx + 34, z: roadZ + 2.6 }]),
+          jumpX: (this.lv === 'fort' ? wx - 15 : this.lv === 'moyen' ? rand(wx - 22, wx - 14) : rand(wx - 30, wx - 4)) };
       } else {
-        const kx = Math.max(0, Math.min(7, Math.round((car.x + CFG.R / 2) / S + (chance(0.5) ? 2 : -2))));
+        const kx = Math.max(0, Math.min(N - 1, Math.round((car.x + CFG.R / 2) / S + (chance(0.5) ? 2 : -2))));
         this.drivePlan = { kind: 'joyride', pts: (onH ? [] : [{ x: car.x, z: roadZ + 2.6 }]).concat([{ x: Kf(kx), z: roadZ + 2.6 }]), until: t + rand(8, 16) };
       }
     }
@@ -176,7 +252,7 @@ export class VoyouBot {
     const inp = { throttle: 0, steer: 0 };
     const near = w && Math.hypot(w.x - car.x, w.z - car.z) < 6 && P.pts.length === 1;
     if (P.kind === 'joyride' && (!w || near || t > P.until)) {
-      if (Math.abs(car.speed) < 1.5) { this.petty = false; if (!this.plan) this.pettyAt = t + rand(40, 80); return this.act('exit'); }
+      if (Math.abs(car.speed) < 1.5) { this.petty = false; if (!this.plan) this.pettyAt = t + rand(40, 80); if (car.trunk != null && this.burnPlan) this.burnCar = car.id; return this.act('exit'); }
       inp.throttle = car.speed > 0 ? -1 : 1; stepCar(car, inp, dt, this.g.city);
       return this.g.message(p.id, { type: 'state', running: false, car: { x: car.x, z: car.z, yaw: car.yaw, speed: car.speed } });
     }
@@ -195,7 +271,8 @@ export class VoyouBot {
 
 export class HunterBot {
   constructor(game, p, level) {
-    this.g = game; this.p = p; this.lv = level; this.L = LV[level];
+    this.g = game; this.p = p; this.lv = level; this.L = { ...LV[level] };
+    const w = game.city.ambiance.weather; this.L.noise *= w === 'brouillard' ? 1.7 : w === 'pluie' || w === 'neige' ? 1.25 : game.city.ambiance.time === 'nuit' ? 1.3 : 1; // on voit moins bien
     this.alerts = []; this.tracks = new Map(); this.reveal = null; this.nextThink = 2; this.pending = null; this.lastRandom = 0; this.lastCamMove = 0;
     this.toolsAt = rand(6, 18); this.toolsDone = 0;
   }
@@ -215,13 +292,14 @@ export class HunterBot {
     if (c.kind === 'npc') return 0; // un passant suit toujours son trottoir à son rythme
     const tr = this.tracks.get(c.id); if (!tr || tr.length < 2) return 0;
     const a = tr[0], b = tr[tr.length - 1], sp = Math.hypot(b.x - a.x, b.z - a.z) / Math.max(0.1, b.t - a.t);
+    const { LX, LZ } = lines(this.g.city);
     const off = Math.min(Math.min(...LX.map((x) => Math.abs(x - c.x))), Math.min(...LZ.map((z) => Math.abs(z - c.z))));
     return (sp > 4.5 ? 2.5 : 0) + Math.min(2, Math.max(0, off - 1) * 0.6) + (sp > 2.4 ? 0.6 : 0);
   }
   candidates(t) {
     const out = [];
-    for (const n of this.g.city.people) if (!this.g.dead.has(n.id)) { const q = npcPos(n, t); out.push({ kind: 'npc', id: n.id, x: q.x, z: q.z }); }
-    for (const o of this.g.free()) if (o.mode !== 'car') out.push({ kind: 'aid', id: o.aid, x: o.x, z: o.z });
+    for (const n of this.g.city.people) if (!this.g.dead.has(n.id)) { const q = npcPos(n, t); if (q.hidden) continue; out.push({ kind: 'npc', id: n.id, x: q.x, z: q.z }); }
+    for (const o of this.g.free()) if (o.mode !== 'car' && !o.hidden) out.push({ kind: 'aid', id: o.aid, x: o.x, z: o.z });
     return out;
   }
   arrest(c) { this.g.message(this.p.id, { type: 'arrest', kind: c.kind, id: c.id }); this.nextThink = this.g.t + rand(4, 8); }
@@ -251,7 +329,7 @@ export class HunterBot {
     const ready = this.alerts.filter((a) => t >= a.seenAt);
     if (ready.length) {
       const a = ready[ready.length - 1];
-      if (a.exact && a.aid != null && chance(this.lv === 'facile' ? 0.6 : 0.95)) { const o = this.g.free().find((x) => x.aid === a.aid && x.mode !== 'car'); if (o) { this.alerts = []; return this.arrest({ kind: 'aid', id: o.aid }); } }
+      if (a.exact && a.aid != null && chance(this.lv === 'facile' ? 0.6 : 0.95)) { const o = this.g.free().find((x) => x.aid === a.aid && x.mode !== 'car' && !x.hidden); if (o) { this.alerts = []; return this.arrest({ kind: 'aid', id: o.aid }); } }
       const cands = this.candidates(t).filter((c) => Math.hypot(c.x - a.x, c.z - a.z) < a.r * (a.indic ? 1 : 1.2));
       let best = null, bs = -1;
       for (const c of cands) { const s = this.anomaly(c, t) + Math.random() * this.L.noise; if (s > bs) { bs = s; best = c; } }
@@ -273,11 +351,11 @@ export class HunterBot {
     this.toolsAt = t + rand(3, 9); this.toolsDone++;
     const L = this.L;
     if (this.toolsDone <= Math.min(L.tools, 3)) {
-      const a = Math.floor(rand(1, 6)), b = Math.floor(rand(1, 7));
+      const N = this.g.city.N, a = Math.floor(rand(1, N - 2)), b = Math.floor(rand(1, N - 1));
       this.g.message(this.p.id, { type: 'tool', tool: 'camera', x: Kf(a) + 7.4, z: Kf(b) + 7.4 });
     } else {
-      const k = Math.floor(rand(1, 8));
-      this.g.message(this.p.id, { type: 'tool', tool: 'checkpoint', x: rand(236, 250), z: Kf(k) + 2.6 });
+      const N = this.g.city.N, k = Math.floor(rand(1, N)), wx = this.g.city.waterX;
+      this.g.message(this.p.id, { type: 'tool', tool: 'checkpoint', x: rand(wx - 30, wx - 16), z: Kf(k) + 2.6 });
     }
   }
 }
