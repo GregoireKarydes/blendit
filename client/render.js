@@ -216,21 +216,20 @@ export class World {
     this.lampEW = new THREE.InstancedMesh(lg, basic('#38E54D'), lampPos.length); this.lampNS = new THREE.InstancedMesh(lg, basic('#FF3B3B'), lampPos.length);
     lampPos.forEach(([x, z], k) => { this.lampEW.setMatrixAt(k, m4.makeTranslation(x, 6.15, z)); this.lampNS.setMatrixAt(k, m4.makeTranslation(x, 5.3, z)); });
     G.add(this.lampEW, this.lampNS);
-    // feux bien visibles : bandes d'arrêt colorées au sol pour les voitures, passages piétons qui passent au vert ou au rouge
-    const bars = [], walks = [], dots = [];
+    // barrières jouets aux feux : baissées quand les voitures doivent s'arrêter (les piétons passent), levées sinon.
+    // Une voiture qui fonce dedans la casse.
+    const bars = [];
     for (let a = 0; a <= N - 1; a++) for (let b = 0; b <= N; b++) {
       const X = Kf(a), Z = Kf(b); if (rv && inRiver(Z) && !rv.bridges.includes(a)) continue;
-      bars.push([X - 10.2, Z, 0, 'ew'], [X + 10.2, Z, 0, 'ew'], [X, Z - 10.2, Math.PI / 2, 'ns'], [X, Z + 10.2, Math.PI / 2, 'ns']);
-      // passages piétons : deux fins liserés de couleur de part et d'autre des bandes blanches, et une pastille lumineuse à chaque bout
-      for (const [x, z, r, ax] of [[X, Z - 7.6, 0, 'ns'], [X, Z + 7.6, 0, 'ns'], [X - 7.6, Z, Math.PI / 2, 'ew'], [X + 7.6, Z, Math.PI / 2, 'ew']]) {
-        const ox = Math.sin(r) * 1.75, oz = Math.cos(r) * 1.75, ex = Math.cos(r) * 5.6, ez = -Math.sin(r) * 5.6;
-        walks.push([x + ox, z + oz, r, ax], [x - ox, z - oz, r, ax]); dots.push([x + ex, z + ez, 0, ax], [x - ex, z - ez, 0, ax]);
-      }
+      bars.push({ x: X - 10.2, z: Z, ax: 'ew', side: 1 }, { x: X + 10.2, z: Z, ax: 'ew', side: -1 }, { x: X, z: Z - 10.2, ax: 'ns', side: -1 }, { x: X, z: Z + 10.2, ax: 'ns', side: 1 });
     }
-    const mk = (geo, list, op) => { const m = new THREE.InstancedMesh(geo, basic('#ffffff', { transparent: true, opacity: op, depthWrite: false }), list.length); const q = new THREE.Matrix4(); list.forEach(([x, z, r], k) => m.setMatrixAt(k, q.makeRotationY(r).setPosition(x, 0.09, z))); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3); G.add(m); return m; };
-    this.stopBars = { m: mk(new THREE.BoxGeometry(0.3, 0.05, 11), bars, 0.75), list: bars };
-    this.walkLights = { m: mk(new THREE.PlaneGeometry(10, 0.22).rotateX(-Math.PI / 2), walks, 0.85), list: walks };
-    this.walkDots = { m: mk(new THREE.CircleGeometry(0.45, 16).rotateX(-Math.PI / 2), dots, 1), list: dots };
+    const armGeo = (() => { const parts = []; for (let k = 0; k < 6; k++) { const g = new THREE.BoxGeometry(0.32, 0.32, 1.75).translate(0, 0, 0.3 + k * 1.75 + 0.875); const col = new THREE.Color(k % 2 ? '#FFFFFF' : '#FF3D57'), n = g.attributes.position.count, arr = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(arr, i * 3); g.setAttribute('color', new THREE.BufferAttribute(arr, 3)); parts.push(g); } return mergeGeometries(parts); })();
+    const arms = new THREE.InstancedMesh(armGeo, new THREE.MeshBasicMaterial({ vertexColors: true }), bars.length);
+    const posts = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.28, 0.36, 1.6, 8), toon('#FFD600'), bars.length);
+    const q = new THREE.Matrix4();
+    bars.forEach((B, k) => { B.px = B.ax === 'ew' ? B.x : B.x + B.side * 5.6; B.pz = B.ax === 'ew' ? B.z + B.side * 5.6 : B.z; B.ang = 0; B.broken = -99; posts.setMatrixAt(k, q.makeTranslation(B.px, 0.8, B.pz)); });
+    arms.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.add(arms, posts);
+    this.barriers = { list: bars, arms, posts };
     this.streetLamps();
     this.traffic();
     for (const c in batches) {
@@ -774,15 +773,7 @@ export class World {
       T.g.position.set(T.pos, 0.3, T.line); T.g.rotation.y = T.dir > 0 ? 0 : Math.PI;
     }
     this.lampEW.material.color.set(L.ew ? '#38E54D' : L.ewAmber ? '#FFB703' : '#FF3B3B');
-    if (this.stopBars) {
-      const c = new THREE.Color(), col = (ax) => (ax === 'ew' ? (L.ew ? '#38E54D' : L.ewAmber ? '#FFB703' : '#FF3B3B') : (L.ns ? '#38E54D' : L.nsAmber ? '#FFB703' : '#FF3B3B'));
-      const walk = (ax) => (ax === 'ns' ? (!L.ns && !L.nsAmber ? '#38E54D' : '#FF3B3B') : (!L.ew && !L.ewAmber ? '#38E54D' : '#FF3B3B')); // le piéton passe quand les voitures de cette rue sont au rouge
-      const key = (L.ew ? 1 : 0) + (L.ewAmber ? 2 : 0) + (L.ns ? 4 : 0) + (L.nsAmber ? 8 : 0);
-      if (key !== this.lightKey) { this.lightKey = key;
-        this.stopBars.list.forEach((b, k) => this.stopBars.m.setColorAt(k, c.set(col(b[3])))); this.stopBars.m.instanceColor.needsUpdate = true;
-        this.walkLights.list.forEach((b, k) => this.walkLights.m.setColorAt(k, c.set(walk(b[3])))); this.walkLights.m.instanceColor.needsUpdate = true;
-        this.walkDots.list.forEach((b, k) => this.walkDots.m.setColorAt(k, c.set(walk(b[3])))); this.walkDots.m.instanceColor.needsUpdate = true; }
-    }
+    if (this.barriers) this.tickBarriers(L, dt, t);
     this.lampNS.material.color.set(L.ns ? '#38E54D' : L.nsAmber ? '#FFB703' : '#FF3B3B');
   }
 
@@ -1086,6 +1077,36 @@ export class World {
   // photo de l'écran (pour la une de la Gazette)
   capture() { try { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/jpeg', 0.85); } catch { return null; } }
   // flèche au sol qui pointe vers la cible
+  tickBarriers(L, dt, t) {
+    const B = this.barriers, q = new THREE.Matrix4(), r = new THREE.Matrix4(), e = new THREE.Euler();
+    B.list.forEach((b, k) => {
+      const go = b.ax === 'ew' ? L.ew || L.ewAmber : L.ns || L.nsAmber, broken = t - b.broken < 20;
+      b.ang += ((go ? 1.35 : 0) - b.ang) * Math.min(1, dt * 3);
+      if (broken) { B.arms.setMatrixAt(k, ZERO); return; }
+      // le bras part du poteau et traverse la chaussée ; il se lève en pivotant
+      const dir = -b.side; // vers l'autre côté de la rue
+      if (b.ax === 'ew') e.set(dir > 0 ? -b.ang : b.ang, 0, 0); else e.set(0, 0, 0);
+      if (b.ax === 'ew') q.makeTranslation(b.px, 1.45, b.pz).multiply(r.makeRotationFromEuler(e)).multiply(new THREE.Matrix4().makeScale(1, 1, dir));
+      else q.makeTranslation(b.px, 1.45, b.pz).multiply(r.makeRotationY(Math.PI / 2 * dir)).multiply(new THREE.Matrix4().makeRotationX(-b.ang));
+      B.arms.setMatrixAt(k, q);
+    });
+    B.arms.instanceMatrix.needsUpdate = true;
+  }
+  // une voiture lancée casse les barrières baissées qu'elle touche
+  smashBarriers(cars, t) {
+    const B = this.barriers; if (!B) return [];
+    const hit = [];
+    for (const b of B.list) {
+      if (b.ang > 0.6 || t - b.broken < 20) continue;
+      const cx = b.ax === 'ew' ? b.x : b.px - b.side * 5.6, cz = b.ax === 'ew' ? b.pz - b.side * 5.6 : b.z;
+      for (const c of cars) if (Math.abs(c.speed) > 3 && Math.abs(c.x - (b.ax === 'ew' ? b.x : c.x)) < 1.6 && Math.abs(c.z - (b.ax === 'ns' ? b.z : c.z)) < 1.6 && Math.hypot(c.x - cx, c.z - cz) < 6) {
+        b.broken = t; hit.push(b);
+        for (let k = 0; k < 6; k++) this.part(new THREE.BoxGeometry(0.3, 0.3, 1.6), k % 2 ? '#FFFFFF' : '#FF3D57', cx + rr(-2, 2), 1.4, cz + rr(-2, 2), [rr(-6, 6), rr(5, 9), rr(-6, 6)], 1.6, { spin: 9 });
+        break;
+      }
+    }
+    return hit;
+  }
   // cercle autour des pieds du joueur, avec une encoche qui pointe vers la cible
   setArrow(a, t) {
     if (!this.arrow) {
