@@ -48,7 +48,7 @@ export function randomLook(g) {
     acc: g.pick([0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), ucol: g.pick(UMB_COLORS),
     pat: (out === 'dress' || out === 'tshirt' || out === 'hoodie') && g.r() < 0.5 ? g.pick(['pois', 'rayures']) : null, cTie: g.pick(Object.keys(TIE_NAMES)), cPack: g.pick(['#FF9F1C', '#3DDC97', '#9B5DE5', '#E63946']),
     cDog: g.pick(['#C68642', '#FFFFFF', '#2B2B2B', '#E0A878']),
-    sc: g.r() < 0.07 ? 0.68 : 1, sx: g.range(0.85, 1.25), sy: g.range(0.9, 1.12),
+    sc: g.r() < 0.07 ? 0.68 : 1, sx: g.range(0.82, 1.05), sy: g.range(0.9, 1.12),
   };
 }
 
@@ -175,17 +175,17 @@ export function generateCity(seed, opts = {}) {
   const add = (p) => { p.W = city.warp; p.id = people.length; p.look = adjustLook(p.look || randomLook(g), city.ambiance, g); people.push(p); return p; };
   const loopBlocks = blocksOf(() => true);
   const pickLoopBlock = () => { for (;;) { const [i, j] = g.pick(loopBlocks); if (i === N - 2 && g.r() < 0.5) continue; return [i, j]; } };
-  const nLoop = Math.round(150 * sc), nIdle = Math.round(14 * sc); // moins de monde : chaque passant compte
+  const nLoop = Math.round(105 * sc), nIdle = Math.round(12 * sc); // moins de monde : chaque passant compte
   // la plupart des promeneurs s'arrêtent de temps en temps : téléphone, regard autour, lacet à refaire
-  for (let k = 0; k < nLoop; k++) { const [i, j] = pickLoopBlock(); const P = g.range(16, 40); add({ kind: 'loop', x0: i * S, z0: j * S, s0: g.r() * 4 * (B - 3), dir: g.r() < 0.5 ? 1 : -1, sp: g.range(1.2, 2.0), P: g.r() < 0.75 ? P : 0, D: g.range(1.5, 5), ph: g.r() * P, ges: g.pick(['phone', 'phone', 'look', 'shoe']) }); }
+  for (let k = 0; k < nLoop; k++) { const [i, j] = pickLoopBlock(); const P = g.range(16, 40); { const dir = g.r() < 0.5 ? 1 : -1; add({ kind: 'loop', lane: dir > 0 ? 1.0 + g.r() * 0.4 : 2.0 + g.r() * 0.5, x0: i * S, z0: j * S, s0: g.r() * 4 * (B - 3), dir, sp: g.range(1.2, 2.0), P: g.r() < 0.75 ? P : 0, D: g.range(1.5, 5), ph: g.r() * P, ges: g.pick(['phone', 'phone', 'look', 'shoe']) }); } }
   for (let k = 0; k < nIdle; k++) { const [i, j] = pickLoopBlock(); const q = perimPos({ x0: i * S, z0: j * S, dir: 1 }, g.r() * 4 * (B - 3)); add({ kind: 'idle', ix: q.x, iz: q.z, yaw0: g.r() * 6.28, x0: i * S, z0: j * S }); }
   // groupes qui discutent
   for (let k = 0; k < Math.round(9 * sc); k++) {
-    const [i, j] = pickLoopBlock(); const c = perimPos({ x0: i * S, z0: j * S, dir: 1 }, g.r() * 4 * (B - 3)); const n = g.int(3, 5);
-    for (let m = 0; m < n; m++) { const a = (m / n) * 6.28 + g.r() * 0.3; add({ kind: 'group', ix: c.x + Math.cos(a) * 1.1, iz: c.z + Math.sin(a) * 1.1, yaw0: Math.atan2(Math.sin(a), -Math.cos(a)), x0: i * S, z0: j * S }); }
+    const [i, j] = pickLoopBlock(); const c = perimPos({ x0: i * S, z0: j * S, dir: 1 }, g.r() * 4 * (B - 3)); const n = g.int(2, 4);
+    for (let m = 0; m < n; m++) { const a = (m / n) * 6.28 + g.r() * 0.3; add({ kind: 'group', ix: c.x + Math.cos(a) * 1.9, iz: c.z + Math.sin(a) * 1.9, yaw0: Math.atan2(Math.sin(a), -Math.cos(a)), x0: i * S, z0: j * S }); }
   }
   // files d'attente aux camions-restaurants
-  for (const tr of trucks) { const n = g.int(3, 7); for (let m = 0; m < n; m++) add({ kind: 'queue', ix: tr.qx - m * 1.05, iz: tr.qz + g.range(-0.15, 0.15), yaw0: 0, x0: Math.floor(tr.qx / S) * S, z0: Math.floor(tr.qz / S) * S }); }
+  for (const tr of trucks) { const n = g.int(2, 4); for (let m = 0; m < n; m++) add({ kind: 'queue', ix: tr.qx - m * 2.1, iz: tr.qz + g.range(-0.15, 0.15), yaw0: 0, x0: Math.floor(tr.qx / S) * S, z0: Math.floor(tr.qz / S) * S }); }
   // musiciens de rue et attroupements, enfants qui jouent, dans les parcs
   for (const [i, j] of parks) {
     const cx = i * S + B / 2, cz = j * S + B / 2;
@@ -199,7 +199,7 @@ export function generateCity(seed, opts = {}) {
     for (let k = 0; k < Math.round(10 * sc); k++) { const r = g.pick(superRects); add({ kind: 'jog', rect: r, s0: g.r() * 400, dir: g.r() < 0.5 ? 1 : -1, sp: g.range(3.2, 3.9), x0: Math.floor(r.x0 / S) * S, z0: Math.floor(r.z0 / S) * S }); }
     for (let k = 0; k < 2; k++) {
       const r = g.pick(superRects), s0 = g.r() * 400, dir = g.r() < 0.5 ? 1 : -1, n = g.int(6, 9);
-      for (let m = 0; m <= n; m++) { const l = randomLook(g); if (m === 0) { l.acc = 1; l.ucol = '#FFD23F'; } else if (g.r() < 0.5) { l.acc = 3; } add({ kind: 'tour', rect: r, s0, dir, sp: 1.0, lag: m === 0 ? 0 : 1.6 + Math.floor((m - 1) / 2) * 1.2, lat: m === 0 ? 0 : (m % 2 ? 0.6 : -0.6), look: l, x0: Math.floor(r.x0 / S) * S, z0: Math.floor(r.z0 / S) * S }); }
+      for (let m = 0; m <= n; m++) { const l = randomLook(g); if (m === 0) { l.acc = 1; l.ucol = '#FFD23F'; } else if (g.r() < 0.5) { l.acc = 3; } add({ kind: 'tour', rect: r, s0, dir, sp: 1.0, lag: m === 0 ? 0 : 2.6 + Math.floor((m - 1) / 2) * 2.3, lat: m === 0 ? 0 : (m % 2 ? 1.15 : -1.15), look: l, x0: Math.floor(r.x0 / S) * S, z0: Math.floor(r.z0 / S) * S }); }
     }
   }
 
@@ -246,7 +246,7 @@ export function generateCity(seed, opts = {}) {
       gather(ev, n, (m) => [i * S + 3 + (m / n) * (B - 6) + g.range(-0.4, 0.4), j * S + g.range(0.6, 2.4), g.r() * 6.28]);
     } else if (kind === 'parade') {
       const r = g.pick(superRects), s0 = g.r() * 300; ev.rect = r; ev.s0 = s0; ev.x = (r.x0 + r.x1) / 2; ev.z = (r.z0 + r.z1) / 2;
-      for (let m = 0; m < 16; m++) { const l = randomLook(g); l.out = g.pick(['hoodie', 'dress', 'tshirt']); l.cOut = g.pick(OUTFITS[l.out]); add({ kind: 'tour', win: [start, start + dur], rect: r, s0, dir: 1, sp: 1.1, lag: 5 + Math.floor(m / 3) * 1.3, lat: ((m % 3) - 1) * 0.8, look: l, x0: Math.floor(r.x0 / S) * S, z0: Math.floor(r.z0 / S) * S }); }
+      for (let m = 0; m < 6; m++) { const l = randomLook(g); l.out = g.pick(['hoodie', 'dress', 'tshirt']); l.cOut = g.pick(OUTFITS[l.out]); add({ kind: 'tour', win: [start, start + dur], rect: r, s0, dir: 1, sp: 1.1, lag: 5 + Math.floor(m / 2) * 3.2, lat: (m % 2 ? 1 : -1) * 1.4, look: l, x0: Math.floor(r.x0 / S) * S, z0: Math.floor(r.z0 / S) * S }); }
     } else if (kind === 'accident' || kind === 'livraison') {
       const a = g.int(1, N - 2), b = g.int(1, N - 1); ev.x = Kf(a); ev.z = Kf(b); ev.axis = g.r() < 0.5 ? 'x' : 'z';
       if (city.river && (b === city.river.j || b === city.river.j + 1)) ev.z = Kf(b === city.river.j ? b - 1 : b + 1 > N ? b - 2 : b + 1);
@@ -297,7 +297,7 @@ export function ambianceText(city) {
 
 // ---------- passants : position en fonction pure du temps ----------
 export function perimPos(p, s) {
-  const o = 1.5, L = B - 3, P = 4 * L;
+  const o = p.lane ?? 1.5, L = B - 3, P = 4 * L; // les passants gardent leur droite : on ne se rentre plus dedans
   s = ((s % P) + P) % P;
   const seg = Math.floor(s / L), u = s % L;
   const pts = [[p.x0 + o + u, p.z0 + o, 0], [p.x0 + B - o, p.z0 + o + u, -Math.PI / 2], [p.x0 + B - o - u, p.z0 + B - o, Math.PI], [p.x0 + o, p.z0 + B - o - u, Math.PI / 2]][seg];
