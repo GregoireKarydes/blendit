@@ -36,7 +36,7 @@ export class Play {
     this.remote = new Map(); this.keys = new Set(); this.lastSend = 0; this.jumpAnim = -9; this.downUntil = 0; this.stuckUntil = 0;
     this.camPos = new THREE.Vector3(this.x, 40, this.z + 20); this.camLook = new THREE.Vector3(this.x, 0, this.z);
     this.banner = null; this.ended = false;
-    this.camH = 0; this.camP = 0.32; this.camD = 7; this.mouseT = -9; // caméra à la troisième personne, derrière l'épaule
+    this.camH = Math.PI / 2; // vue de dessus inclinée : « haut » de l'écran = nord
     this.buildHud(); this.bind();
     const v = new THREE.Vector3();
     A.setListener(() => ({ x: this.focus?.x ?? this.x, z: this.focus?.z ?? this.z, range: 140, pan: (x, z) => { v.set(x, 1, z).project(world.camera); return Math.max(-1, Math.min(1, v.x)); } }));
@@ -68,7 +68,7 @@ export class Play {
     }
     if (m.type === 'you') {
       this.mode = m.mode;
-      if (m.mode === 'car') { this.carId = m.carId; this.car = { ...m.car }; }
+      if (m.mode === 'car') { this.carId = m.carId; this.car = { ...m.car }; const R = ['BLENDIT FM · « que des tubes, zéro témoin »', 'RADIO PANIQUE · infos trafic et faits divers', 'JAZZ CAMBRIOLE · pour les braquages tranquilles', 'K-POUET · la radio qui klaxonne']; this.flash('📻 ' + R[Math.floor(Math.random() * R.length)], 'info'); }
       else { this.carId = null; this.car = null; this.x = m.x; this.z = m.z; if (m.jump) this.jumpAnim = this.t; }
       return;
     }
@@ -84,12 +84,12 @@ export class Play {
     }
     if (m.type === 'down') {
       this.downUntil = this.t + m.in; this.mode = 'foot'; this.car = null; this.carId = null; A.setEngine(false); this.world.setArrow(null);
-      A.play('trombone');
-      this.flash(m.cam?.method === 'arrest' ? 'Arrêté ! Tu perds la moitié de tes points' : 'Éliminé ! Tu perds la moitié de tes points', 'bad');
+      A.play('trombone'); this.hud.classList.add('wasted');
+      this.stamp(m.cam?.method === 'arrest' ? 'ARRÊTÉ' : 'ÉLIMINÉ', 'la moitié de tes points s’envole', 'dead');
       if (m.cam) this.startKillCam(m.cam);
       return;
     }
-    if (m.type === 'respawn') { this.downUntil = 0; this.x = m.x; this.z = m.z; this.stuckUntil = 0; this.flash('De retour en ville !', 'info'); A.play('fanfare'); return; }
+    if (m.type === 'respawn') { this.hud.classList.remove('wasted'); this.downUntil = 0; this.x = m.x; this.z = m.z; this.stuckUntil = 0; this.flash('De retour en ville !', 'info'); A.play('fanfare'); return; }
     if (m.type === 'stuck') {
       this.stuckUntil = this.t + m.for;
       const T = { trap: ['PRIS AU PIÈGE ! La police sait où tu es', 'bad'], decoy: ['C’ÉTAIT UN LEURRE ! La police t’a repéré', 'bad'], vest: ['Gilet pare-coups ! Tu es sonné', 'bad'], outfit: ['Tu te changes…', 'info'] }[m.why] || [`Bloqué ${Math.ceil(m.for)} s`, 'bad'];
@@ -113,7 +113,7 @@ export class Play {
       case 'tooLate': this.flash('TROP TARD !', 'bad'); this.addFeed(m.text); A.play('scratch'); setTimeout(() => A.play('toolate'), 350);
         this.pops.push({ x: m.x, z: m.z, text: 'TROP TARD !', until: this.t + 2.5, t0: this.t, bg: '#FF5A5F', big: true, comic: true }); break;
       case 'sound': A.play(m.s, m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: m.s === 'horn' ? 'POUET POUET !' : 'FIIIUUU !', until: this.t + 1.2, t0: this.t, bg: '#F4F1E8', big: true, comic: true }); break;
-      case 'points': if (m.big && m.pts > 0) { this.punch = 1; w.shake = Math.max(w.shake, 0.35); }
+      case 'points': if (m.big && m.pts > 0) { this.punch = 1; w.shake = Math.max(w.shake, 0.35); this.stamp(/cible éliminée/.test(m.label) ? 'CIBLE ÉLIMINÉE !' : /Arrêté/.test(m.label) ? 'ARRESTATION !' : 'JACKPOT !', '+' + m.pts + ' · ' + m.label.split(' · ')[0], 'win'); }
         A.play(m.pts > 0 ? (m.big ? 'bigcoin' : 'coin') : m.pts < 0 ? 'bad' : 'click'); this.pops.push({ x: m.x, z: m.z, text: (m.pts > 0 ? '+' + m.pts + ' · ' : m.pts < 0 ? m.pts + ' · ' : '') + m.label, until: this.t + 2.6, t0: this.t, big: m.big, bad: m.pts < 0 });
         this.addFeed((m.pts ? (m.pts > 0 ? '+' : '') + m.pts + ' · ' : '') + m.label); break;
       case 'kill': {
@@ -126,7 +126,10 @@ export class Play {
       }
       case 'flee': // la foule détale dans tous les sens
         for (const [id, s, ax, az] of m.ids) { const n = this.city.people[id]; if (n) (n.F || (n.F = [])).push({ t0: m.t0, s, ax, az }); }
-        if (m.ids.length > 2) A.play('gasp'); break;
+        if (m.ids.length > 2) A.play('gasp');
+        { const cries = ['AU SECOURS !', 'AAAAH !', 'APPELEZ LA POLICE !', 'MAMAN !', 'COUREZ !', 'IL EST FOU !', 'MON SAC !'];
+          for (const [id] of m.ids.slice().sort(() => Math.random() - 0.5).slice(0, 3)) { const n = this.city.people[id]; if (!n) continue; const q = npcPos(n, this.t + 0.5); if (Math.hypot(q.x - this.x, q.z - this.z) < 45) this.pops.push({ x: q.x, z: q.z, text: cries[Math.floor(Math.random() * cries.length)], until: this.t + 1.8, t0: this.t, bg: '#FFF6E6', comic: true }); } }
+        break;
       case 'boom': A.play('boom', m.x, m.z, 1.2); w.explosion(m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: sfx('bombe'), until: this.t + 2, t0: this.t, bg: '#FF9F1C', big: true, comic: true }); break;
       case 'splash': w.splash(m.x, m.z); break;
       case 'smoke': A.play('whoosh', m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: 'PSCHHHH !', until: this.t + 1.6, t0: this.t, bg: '#E4E1EA', big: true, comic: true }); break;
@@ -149,6 +152,11 @@ export class Play {
       case 'bavure': A.play('trombone'); this.flash(m.text, 'bad'); this.addFeed(m.text); break;
     }
   }
+  // gros tampon au centre de l'écran, façon « MISSION RÉUSSIE » / « WASTED »
+  stamp(text, sub, kind) {
+    const el = document.createElement('div'); el.className = 'stamp ' + (kind || ''); el.innerHTML = `<div class="st-t">${esc(text)}</div>${sub ? `<div class="st-s">${esc(sub)}</div>` : ''}`;
+    this.hud.appendChild(el); setTimeout(() => el.remove(), 2600);
+  }
   addFeed(text, kind) { if (this.banner && this.banner.text === text && this.banner.until > performance.now()) return; this.feedItems.push({ text, kind, t: performance.now() }); if (this.feedItems.length > 6) this.feedItems.shift(); }
   flash(text, kind) { this.banner = { text, kind, until: performance.now() + 2400 }; }
 
@@ -160,22 +168,12 @@ export class Play {
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F1'].includes(k)) e.preventDefault();
     };
     addEventListener('keydown', this.onKey); addEventListener('keyup', this.onKey);
-    // souris : un clic verrouille le pointeur, puis la souris tourne la caméra (Échap pour libérer)
-    const C = this.world.renderer.domElement;
-    this.onClick = () => { if (!this.ended && document.pointerLockElement !== C) C.requestPointerLock?.(); };
-    this.onMouse = (e) => { if (document.pointerLockElement !== C || this.kc) return; this.camH -= e.movementX * 0.0032; this.camP = Math.max(0.05, Math.min(1.1, this.camP + e.movementY * 0.0025)); this.mouseT = this.t; };
-    this.onWheel = (e) => { this.camD = Math.max(3.5, Math.min(14, this.camD * (e.deltaY > 0 ? 1.1 : 0.9))); };
-    C.addEventListener('mousedown', this.onClick); addEventListener('mousemove', this.onMouse); C.addEventListener('wheel', this.onWheel, { passive: true });
   }
-  unbind() {
-    removeEventListener('keydown', this.onKey); removeEventListener('keyup', this.onKey); removeEventListener('mousemove', this.onMouse);
-    const C = this.world.renderer.domElement; C.removeEventListener('mousedown', this.onClick); C.removeEventListener('wheel', this.onWheel);
-    if (document.pointerLockElement === C) document.exitPointerLock?.();
-  }
+  unbind() { removeEventListener('keydown', this.onKey); removeEventListener('keyup', this.onKey); }
   toggleHelp(v) { const el = document.getElementById('h-helpov'); if (!el) return; el.hidden = v === undefined ? !el.hidden : !v; if (!el.hidden) { el.innerHTML = this.helpHtml(); el.__h = el.innerHTML; } }
   helpHtml() {
     const row = (k, t) => `<div class="hk"><span class="keys">${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`;
-    const common = [row('Z Q S D', 'Marcher (ou les flèches)'), row('Maj', 'Courir : rapide mais suspect'), row('Souris', 'Clic puis bouger : tourner la caméra · molette : zoom · Échap : libérer'), row('1 2 3', 'Gestes de passant : téléphoner, regarder autour, refaire son lacet'), row('4 5 6', 'Danser, saluer, s’asseoir'), row('H', 'Siffler ou klaxonner'), row('V', 'Micro de proximité'), row('M', 'Son'), row('Tab', 'Cette aide')];
+    const common = [row('Z Q S D', 'Marcher (ou les flèches)'), row('Maj', 'Courir : rapide mais suspect'), row('1 2 3', 'Gestes de passant : téléphoner, regarder autour, refaire son lacet'), row('4 5 6', 'Danser, saluer, s’asseoir'), row('H', 'Siffler ou klaxonner'), row('V', 'Micro de proximité'), row('M', 'Son'), row('Tab', 'Cette aide')];
     const voyou = [row('E', 'LA touche pour tuer : couteau, pousser à l’eau si c’est à côté, bombe si tu en portes une. Aussi : voler une voiture'), row('F', `Fumigène : nuage épais, te libère d’un piège (recharge ${MODE.SMOKE_EVERY} s)`), row('G', `Changer de tenue : la police ne te reconnaît plus (recharge ${MODE.OUTFIT_EVERY} s)`), row('Espace', 'Sauter de la voiture'), ...common];
     const police = [row('E', 'Arrêter la personne devant toi (si c’est un innocent : bavure, −10 et bloqué)'), row('R', 'Poser un piège à tes pieds : invisible pour les Voyous'), row('C', 'Poser une caméra : alerte « action suspecte » autour'), row('F', 'Leurre : un sosie de la cible se promène, qui l’attaque est piégé'), row('G', 'Glisser un gilet à la cible (à côté d’elle) : la prochaine attaque rate'), row('X', 'Flair : repère ceux qui ont couru ou fait du bruit autour de toi'), ...common];
     const tips = this.cop
@@ -287,28 +285,25 @@ export class Play {
       const px = this.car ? this.car.x : this.x, pz = this.car ? this.car.z : this.z, d = Math.hypot(tq.x - px, tq.z - pz);
       if ((this.cop ? d > 20 : last && d > 6)) arrow = { x: px, z: pz, a: Math.atan2(-(tq.z - pz), tq.x - px) };
     }
-    w.setArrow(null, t); this.arrow = arrow; // en vue à la troisième personne : une boussole en haut de l'écran
+    w.setArrow(arrow, t);
     this.isLast = !!arrow;
     w.updateCrowd(t, dt, this.dead, chars, null, highlight);
-    // caméra à la troisième personne, derrière l'épaule, façon GTA : la souris la tourne,
-    // sinon elle se replace doucement derrière le personnage quand il avance ; elle se rapproche si un mur gêne
+    // caméra : vue de dessus inclinée, qui monte si un immeuble cache le joueur
     let fx = this.car ? this.car.x : this.x, fz = this.car ? this.car.z : this.z;
     if (down && tq) { fx = lerp(this.camLook.x, tq.x, 0.02); fz = lerp(this.camLook.z, tq.z, 0.02); }
     const focus = { x: fx, z: fz };
-    const follow = this.car ? this.car.yaw : this.yaw, idleMouse = t - this.mouseT > 1.2;
-    if ((this.car && Math.abs(this.car.speed) > 1) || (this.moving && idleMouse && (this.keys.has('KeyW') || this.keys.has('KeyZ') || this.keys.has('ArrowUp')))) this.camH = angLerp(this.camH, follow, Math.min(1, dt * (this.car ? 3 : 1.2)));
     this.punch = Math.max(0, (this.punch || 0) - dt * 1.8);
-    const dist0 = (this.car ? 11 : down ? 16 : this.camD) * (1 - 0.3 * Math.sin(Math.min(1, this.punch) * Math.PI / 2)), P = down ? 0.7 : this.car ? Math.max(this.camP, 0.3) : this.camP;
-    const hx = Math.cos(this.camH), hz = -Math.sin(this.camH), side = this.car || down ? 0 : 0.9, ty = this.car ? 2.4 : 2.6;
-    // si un immeuble gêne : on monte d'abord la caméra (vue plongeante), puis on se rapproche un peu
-    const at = (dist, p) => ({ x: fx - hx * dist * Math.cos(p) + hz * side, y: ty + 0.8 + dist * Math.sin(p), z: fz - hz * dist * Math.cos(p) - hx * side });
-    let cp = null;
-    for (const k of [1, 0.85, 0.7]) { for (const p of [P, P + 0.25, P + 0.5, P + 0.8, 1.25]) { const c = at(dist0 * k, Math.min(1.35, p)); if (!occluded(this.city, c.x, c.y, c.z, fx, ty, fz)) { cp = c; break; } } if (cp) break; }
-    if (!cp) cp = at(Math.max(4, dist0 * 0.7), 1.35);
-    this.camPos.lerp(new THREE.Vector3(cp.x, cp.y, cp.z), 1 - Math.exp(-dt * 10));
-    this.camLook.lerp(new THREE.Vector3(fx + hx * 2.5 + hz * side * 0.6, ty, fz + hz * 2.5 - hx * side * 0.6), 1 - Math.exp(-dt * 12));
+    const pzk = 1 - 0.38 * Math.sin(Math.min(1, this.punch) * Math.PI / 2);
+    let off = this.car ? [0, 34, 22] : down ? [0, 40, 25] : [0, 21, 15];
+    const blocked = occluded(this.city, fx + off[0], off[1], fz + off[2], fx, 1.5, fz) || occluded(this.city, fx + off[0], off[1], fz + off[2], fx, 1.5, fz + 3);
+    this.topK = Math.max(0, Math.min(1, (this.topK || 0) + (blocked ? dt * 3 : -dt * 1.2)));
+    off = off.map((v, k) => v + ([0, this.car ? 46 : 36, 4][k] - v) * this.topK).map((v) => v * pzk);
+    const cp = { x: fx + off[0], y: off[1], z: fz + off[2] };
+    this.camPos.lerp(new THREE.Vector3(cp.x, cp.y, cp.z), 1 - Math.exp(-dt * 5));
+    this.camLook.lerp(new THREE.Vector3(fx, 1, fz), 1 - Math.exp(-dt * 6));
     w.camera.position.copy(this.camPos); w.camera.lookAt(this.camLook);
     this.focus = focus;
+    if (S && !this.cop) { const h = S.me?.heat || 0; if (this.lastHeat != null && h > this.lastHeat) { A.play('siren'); this.flash(h >= 3 ? `RECHERCHÉ ${'★'.repeat(h)} : la police sait où tu es !` : `Recherché ${'★'.repeat(h)} : des témoins t’ont vu`, h >= 3 ? 'bad' : 'info'); } this.lastHeat = h; }
     if (S) { A.music(this.stuckUntil > t || (S.me?.heat || 0) >= 3 ? 'tension' : 'game'); A.setIntensity((S.me?.heat || 0) / 5); }
     if (t < 0) { const c = Math.ceil(-t); if (c !== this.lastCount && c <= 3) A.play('count'); this.lastCount = c; } else if (this.lastCount != null && this.lastCount > 0) { A.play('go'); this.lastCount = 0; }
     this.labels(t, chars, tq);
@@ -415,7 +410,7 @@ export class Play {
       dir.querySelector('.cmp-a').style.transform = `rotate(${-a}rad)`; dir.querySelector('.cmp-t').textContent = (this.cop ? 'CIBLE À PROTÉGER · ' : 'CIBLE · ') + Math.round(d) + ' m'; dir.classList.toggle('near', d < 15); } }
     set('h-timer', `<div class="clock ${S.left < 60 ? 'red' : ''}">${fmt(S.left)}</div>`);
     const me = S.me || { score: 0, heat: 0 }, rank = S.scores.findIndex((s) => s[0] === this.myName) + 1 || S.scores.length;
-    set('h-me', `<span class="tag ${this.cop ? 'blue' : 'red'}">${this.cop ? 'POLICE' : 'VOYOU'}</span> <b class="num">${me.score}</b> pts <span class="sep">·</span> <b>${rank}<sup>e</sup></b>/${S.scores.length}`);
+    set('h-me', `<span class="tag ${this.cop ? 'blue' : 'red'}">${this.cop ? 'POLICE' : 'VOYOU'}</span> <b class="num">${me.score}</b> pts <span class="sep">·</span> <b>${rank}<sup>e</sup></b>/${S.scores.length}${this.cop ? '' : ` <span class="wanted ${me.heat >= 3 ? 'hot' : ''}" title="Recherché">${'<b>★</b>'.repeat(me.heat)}${'<i>★</i>'.repeat(CFG.HEAT_MAX - me.heat)}</span>`}`);
     const down = (this.downUntil > 0 && this.downUntil > t), c = this.contract;
     if (down) set('h-goal', `<span class="g-t redl">HORS JEU</span><span>Retour en ville dans <b>${Math.ceil(this.downUntil - t)} s</b></span>`);
     else if (!c) set('h-goal', `<span class="mut">Prochaine cible dans ${Math.max(0, Math.ceil(S.nextTargetIn || 0))} s…</span>`);

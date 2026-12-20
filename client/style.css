@@ -269,3 +269,13 @@ html,body{background:var(--night2)}
 .compass .cmp-a{width:32px;height:32px;border-radius:50%;background:var(--red);border:3px solid var(--ink);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;transition:transform .1s}
 .compass .cmp-t{font:400 16px "Lilita One",system-ui,sans-serif;letter-spacing:.04em;color:#fff}
 .compass.near .cmp-a{background:var(--tape);color:var(--ink);animation:blink .6s steps(2) infinite}
+.wanted{margin-left:6px;letter-spacing:1px;font-size:15px}.wanted b{color:var(--tape);-webkit-text-stroke:1px var(--ink)}.wanted i{color:#3a3470;font-style:normal}
+.wanted.hot b{color:var(--red);animation:blink .5s steps(2) infinite}
+.stamp{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-4deg);text-align:center;pointer-events:none;animation:stampIn .35s cubic-bezier(.2,1.8,.4,1) both, stampOut .4s 2.2s ease-in forwards;z-index:5}
+.stamp .st-t{font:400 clamp(46px,8vw,92px)/1 "Lilita One",system-ui,sans-serif;letter-spacing:.04em;color:var(--tape);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 8px 0 var(--ink)}
+.stamp .st-s{display:inline-block;margin-top:10px;background:var(--ink);color:#fff;padding:4px 14px;border-radius:10px;font-weight:900}
+.stamp.dead .st-t{color:#FF3D57}
+@keyframes stampIn{from{transform:translate(-50%,-50%) rotate(-4deg) scale(2.4);opacity:0}to{transform:translate(-50%,-50%) rotate(-4deg) scale(1);opacity:1}}
+@keyframes stampOut{to{opacity:0;transform:translate(-50%,-50%) rotate(-4deg) scale(.8)}}
+#view{transition:filter .4s}
+body:has(#hud.wasted) #view{filter:grayscale(1) contrast(1.1) brightness(.85)}
