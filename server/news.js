@@ -60,6 +60,10 @@ const T = {
     '{name} arrêté ! En garde à vue, il réclame « un avocat et des chips ».',
     'Coup de filet : {name} est tombé. Ses voisins le décrivent comme « bizarre, mais poli ».',
   ],
+  pkill: [
+    'Règlement de comptes {q} : {name} se faisait passer pour un passant. Un collègue l’a reconnu.',
+    'Guerre des gangs {q} : {name} est hors jeu. « Il était sur mon contrat », plaide le suspect.',
+  ],
   denounce: [
     'Le Boss balance {name} à la police. Motif : « Trop sage, ça fait mauvais genre. »',
     'Règlement de comptes : le Boss reproche à {name} de « ne rien faire de sa vie ».',

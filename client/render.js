@@ -935,6 +935,61 @@ export class World {
     const r = this.addRing(x, z, 6, '#FF3B3B', 3, 0.25), t0 = performance.now();
     const f = () => { const k = (performance.now() - t0) / 1000; if (k > 3) return; r.children[0].material.color.set(Math.floor(k * 6) % 2 ? '#3B82F6' : '#FF3B3B'); requestAnimationFrame(f); }; f();
   }
+  // ---------- reportage télé : petite caméra sur la scène du crime, rendue dans un coin de l'écran ----------
+  startTV(x, z, kind, el) {
+    if (!this.tvCam) this.tvCam = new THREE.PerspectiveCamera(42, 16 / 9, 0.5, 900);
+    this.tv = { x, z, kind, el, t0: performance.now(), a: Math.random() * 6.28 };
+    this.crimeScene(x, z, kind);
+  }
+  stopTV() { this.tv = null; }
+  crimeScene(x, z, kind) {
+    const g = new THREE.Group(); g.position.set(x, 0.3, z); G.add(g);
+    // contour à la craie
+    const chalk = basic('#FFFFFF');
+    for (const [w, d, px, pz, r] of [[1.6, 0.12, 0, 0, 0], [0.12, 1.1, 0.8, 0, 0], [0.12, 1.1, -0.8, 0, 0], [1.1, 0.12, 1.2, 0.55, 0.5], [1.1, 0.12, 1.2, -0.55, -0.5], [0.9, 0.12, -1.2, 0.35, -0.4], [0.9, 0.12, -1.2, -0.35, 0.4]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, d), chalk); m.position.set(px, 0.05, pz); m.rotation.y = r; g.add(m); }
+    const head = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.06, 4, 16), chalk); head.rotation.x = Math.PI / 2; head.position.set(-1.9, 0.05, 0); g.add(head);
+    // ruban de police
+    const P = [[-3, -3], [3, -3], [3, 3], [-3, 3]];
+    P.forEach(([a, b], k) => { dmesh(new THREE.CylinderGeometry(0.08, 0.08, 1.2, 5), null, '#FF6B1C', g, a, 0.6, b); const [c, d] = P[(k + 1) % 4]; const len = Math.hypot(c - a, d - b); const t = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, 0.03), basic('#FFD23F')); t.position.set((a + c) / 2, 1, (b + d) / 2); t.rotation.y = -Math.atan2(d - b, c - a); g.add(t); });
+    // journaliste avec micro et caméraman
+    const rep = new THREE.Group(); rep.position.set(4.2, 0, 1.2); rep.rotation.y = Math.PI; g.add(rep);
+    dmesh(new THREE.CapsuleGeometry(0.55, 0.8, 3, 8), new THREE.CapsuleGeometry(0.68, 0.8, 3, 8), '#E63946', rep, 0, 1.25, 0); dmesh(new THREE.IcosahedronGeometry(0.5, 1), null, '#F5C6A0', rep, 0, 2.3, 0); dmesh(new THREE.CapsuleGeometry(0.5, 0.1, 3, 8), null, '#5A3825', rep, -0.1, 2.55, 0);
+    dmesh(new THREE.CylinderGeometry(0.05, 0.05, 0.5, 5), null, '#241b3a', rep, 0.55, 1.9, 0.2); dmesh(new THREE.SphereGeometry(0.13, 6, 4), null, '#241b3a', rep, 0.6, 2.18, 0.2);
+    const cam = new THREE.Group(); cam.position.set(7.5, 0, 1.6); cam.rotation.y = Math.PI * 0.95; g.add(cam);
+    dmesh(new THREE.CapsuleGeometry(0.55, 0.8, 3, 8), new THREE.CapsuleGeometry(0.68, 0.8, 3, 8), '#3D405B', cam, 0, 1.25, 0); dmesh(new THREE.IcosahedronGeometry(0.5, 1), null, '#C68642', cam, 0, 2.3, 0);
+    dbox(0.9, 0.6, 0.5, '#241b3a', cam, 0.4, 2.4, 0.4); const rec = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 4), basic('#FF2020')); rec.position.set(0.6, 2.8, 0.4); cam.add(rec);
+    const t0 = performance.now(); const anim = () => { const k = (performance.now() - t0) / 1000; rep.position.y = Math.abs(Math.sin(k * 5)) * 0.12; rep.rotation.z = Math.sin(k * 3) * 0.08; rec.visible = Math.floor(k * 2) % 2 === 0; if (k > 25) { G.remove(g); return; } requestAnimationFrame(anim); }; anim();
+  }
+  renderTV() {
+    const T = this.tv; if (!T) return;
+    if (performance.now() - T.t0 > 9000 || !T.el || !T.el.isConnected) { this.tv = null; return; }
+    const r = T.el.getBoundingClientRect(), c = this.renderer.domElement.getBoundingClientRect();
+    if (!r.width) return;
+    const k = (performance.now() - T.t0) / 1000, a = T.a + k * 0.25, cam = this.tvCam;
+    cam.position.set(T.x + Math.cos(a) * 11, 17, T.z + Math.sin(a) * 11); cam.lookAt(T.x, 1, T.z); cam.aspect = r.width / r.height; cam.updateProjectionMatrix();
+    const x = r.left - c.left, y = c.height - (r.top - c.top) - r.height, R = this.renderer;
+    R.setScissorTest(true); R.setScissor(x, y, r.width, r.height); R.setViewport(x, y, r.width, r.height);
+    const f0 = this.fog.near, f1 = this.fog.far; this.fog.near = 20 * Math.max(1.1, this.fogK?.[0] || 1.8); this.fog.far = 20 * Math.max(3, this.fogK?.[1] || 5);
+    const av = this.arrow?.visible; if (this.arrow) this.arrow.visible = false;
+    R.render(this.scene, cam);
+    if (this.arrow) this.arrow.visible = av;
+    this.fog.near = f0; this.fog.far = f1;
+    R.setScissorTest(false); R.setViewport(0, 0, c.width, c.height);
+  }
+  // flèche au sol qui pointe vers la cible
+  setArrow(a, t) {
+    if (!this.arrow) {
+      const sh = new THREE.Shape(); sh.moveTo(0, 0.7); sh.lineTo(1.6, 0); sh.lineTo(0, -0.7); sh.lineTo(0, -0.3); sh.lineTo(-1.4, -0.3); sh.lineTo(-1.4, 0.3); sh.lineTo(0, 0.3); sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: false }).rotateX(-Math.PI / 2);
+      this.arrow = new THREE.Mesh(geo, basic('#FFD23F', { fog: false })); const ink = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(1.18, 1, 1.25), INK); ink.position.y = -0.05; this.arrow.add(ink);
+      this.arrow.scale.setScalar(1.8);
+      // toujours visible, même derrière un immeuble
+      this.arrow.material.depthTest = false; this.arrow.renderOrder = 11; ink.material = INK.clone(); ink.material.depthTest = false; ink.renderOrder = 10;
+    }
+    if (this.arrow.parent !== G) G.add(this.arrow);
+    this.arrow.visible = !!a; if (!a) return;
+    const r = 5.5 + Math.sin(t * 6) * 0.6; this.arrow.position.set(a.x + Math.cos(a.a) * r, 0.7, a.z - Math.sin(a.a) * r); this.arrow.rotation.y = a.a;
+  }
   // ---------- étiquettes ----------
   setLabels(list) {
     while (this.pool.length < list.length) { const d = document.createElement('div'); d.className = 'lbl'; this.labelsEl.appendChild(d); this.pool.push(d); }
@@ -942,9 +997,10 @@ export class World {
     this.pool.forEach((d, i) => {
       const L = list[i]; if (!L) { d.style.display = 'none'; return; }
       v.set(L.x, L.y, L.z).project(this.camera);
-      if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { d.style.display = 'none'; return; }
+      if (L.target && (v.z > 1 || v.x < -0.45 || v.x > 0.6 || v.y > 0.62 || v.y < -0.7)) { if (v.z > 1) { v.x = -v.x; v.y = -1; } const k = Math.max(v.x < 0 ? -v.x / 0.45 : v.x / 0.6, v.y > 0 ? v.y / 0.62 : -v.y / 0.7, 1); v.x /= k; v.y /= k; } // la cible reste visible au bord de l'écran
+      else if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) { d.style.display = 'none'; return; }
       d.style.display = 'block'; d.style.left = ((v.x + 1) / 2 * this.w) + 'px'; d.style.top = ((1 - v.y) / 2 * this.h) + 'px';
-      d.style.background = L.bg; d.style.color = L.fg || '#241b3a'; { const cn = 'lbl' + (L.big ? ' pop' : '') + (L.comic ? ' comic' : ''); if (d.className !== cn) d.className = cn; }
+      d.style.background = L.bg; d.style.color = L.fg || '#241b3a'; { const cn = 'lbl' + (L.big ? ' pop' : '') + (L.comic ? ' comic' : '') + (L.target ? ' target' : ''); if (d.className !== cn) d.className = cn; }
       if (d.textContent !== L.text) d.textContent = L.text;
     });
   }
@@ -986,5 +1042,6 @@ export class World {
     this.updateWeather(t, focus);
     if (this.shake > 0) { this.shake = Math.max(0, this.shake - dt * 2.2); this.camera.position.x += (Math.random() - 0.5) * this.shake * 1.6; this.camera.position.y += (Math.random() - 0.5) * this.shake * 1.6; }
     this.renderer.render(this.scene, this.camera);
+    this.renderTV();
   }
 }

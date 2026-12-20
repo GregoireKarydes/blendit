@@ -53,6 +53,13 @@ Le jeu est en **chacun pour soi** : aucun Voyou n'a d'allié, sauf alliance d'un
 - Un multiplicateur de combo récompense les délits enchaînés sans être repéré (V1).
 - **Tuer un passant qui n'est pas sa cible ne rapporte rien.** C'est possible avec toutes les méthodes, mais ça ne sert qu'à faire diversion : ça déclenche une alerte comme un vrai meurtre. Si ce passant était la cible d'un autre Voyou, celui-ci reçoit un nouveau contrat.
 
+## Cibles partagées et règlements de comptes
+
+- **Trouver sa cible est immédiat** : un panneau rouge « CIBLE » flotte au-dessus de sa tête, visible de loin (il reste au bord de l'écran quand elle est hors champ). Le **dernier du classement** a en plus une flèche jaune au sol qui lui montre la direction.
+- **Une fois sur deux, la cible est déjà visée par un autre Voyou.** Le contrat l'annonce (« COURSE »). Le premier qui la tue marque ; l'autre voit la scène et arrive **trop tard**.
+- **Les Voyous peuvent s'éliminer entre eux.** Toutes les méthodes touchent aussi les joueurs (couteau, écraser, pousser à l'eau, bombe). Rien ne distingue un Voyou d'un passant à l'écran : le tueur le découvre en frappant. Il gagne **30 points**. La victime est **hors jeu** et devient indic. Il faut donc se méfier de quiconque rôde autour de sa cible.
+- Le Chasseur doit arrêter la moitié des Voyous **encore en jeu** (ceux éliminés par un rival ne comptent pas).
+
 ## Temps de recharge des meurtres
 
 Chaque façon de tuer a son temps de recharge, plus long quand l'action demande de la préparation. Il s'applique que la victime soit la cible ou un innocent.
@@ -123,5 +130,7 @@ Chaque Voyou a une jauge de **chaleur** de 0 à 5 étoiles :
 | Pénalité « innocent » | 20 s d'outils bloqués |
 | Baisse de chaleur | 1 étoile / 20 s (5 s caché dans une maison) |
 | Tuer un innocent | 0 point |
+| Éliminer un autre Voyou | +30 points, la victime devient indic |
+| Cible partagée avec un autre Voyou | 1 contrat sur 2 |
 | Maison occupée au départ | 45 % |
 | Compte à rebours de la bombe | 10 s, rayon 7,5 m |

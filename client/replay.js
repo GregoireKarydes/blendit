@@ -1,6 +1,8 @@
 // Replay de fin de partie : les meilleurs moments rejoués dans la ville, au ralenti, avec commentaires.
 import * as THREE from 'three';
 import { npcPos } from '/shared/city.js';
+import * as A from './audio.js';
+const SND = { couteau: 'paf', ecraser: 'splat', pousser: 'plouf', plongeon: 'plouf', bombe: 'boom', incendie: 'whoosh', noye: 'plouf', alarme: 'alarm', arrest: 'siren', bavure: 'trombone' };
 
 const JOKES = {
   couteau: ['Un geste précis. Le jury apprécie.', 'Personne n’a rien vu. Sauf le replay.', 'Le couteau à fromage n’a jamais servi à ça.'],
@@ -23,6 +25,7 @@ export class Replay {
     this.w = world; this.el = el; this.onDone = onDone; this.list = end.replay || [];
     this.looks = new Map((end.looks || []).map((l) => [l.aid, l.look]));
     this.k = -1; this.stopped = false;
+    A.setListener(() => ({ x: this.h?.x ?? 0, z: this.h?.z ?? 0, range: 300 })); A.music('tension');
     el.innerHTML = `<div class="replay-hud"><div class="rp-bars"></div><div class="rp-badge">● REPLAY</div><div class="rp-title" id="rp-title"></div><div class="rp-joke" id="rp-joke"></div><button class="btn rp-skip" id="rp-skip">Passer</button></div>`;
     el.querySelector('#rp-skip').onclick = () => this.finish();
     this.next();
@@ -83,6 +86,7 @@ export class Replay {
     else if (h.kind === 'arrest') { w.addRing(h.x, h.z, 4, '#3A86FF', 2, 0.3); w.confetti(h.x, h.z, 16); }
     else if (h.kind === 'bavure') w.addRing(h.x, h.z, 4, '#FF5A5F', 2, 0.3);
     else w.poof(h.x, h.z);
+    A.play(SND[h.kind] || 'paf', h.x, h.z, 1);
     const now = performance.now();
     this.labels.push({ x: h.x, z: h.z, text: SFX[h.kind] || 'PAF !', bg: h.kind === 'bombe' ? '#FF9F1C' : '#FFD23F', t0: now, until: now + 2200 });
   }

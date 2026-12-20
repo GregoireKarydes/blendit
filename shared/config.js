@@ -21,6 +21,8 @@ export const CFG = {
   CONTRACT_COOLDOWN: 10,
   CONTRACT_MULT: 2,
   TARGET_MARKER_RANGE: 25,
+  PLAYER_KILL_PTS: 30, // éliminer un autre Voyou (il sort du jeu et devient indic)
+  SHARED_TARGET: 0.5, // probabilité de recevoir la même cible qu'un autre Voyou
 
   // Chasseur
   CLUE_EVERY: 30,

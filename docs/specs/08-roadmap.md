@@ -24,6 +24,8 @@ Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'�
 - [x] Se cacher dans une maison : alarme si elle est occupée, risque croissant que le propriétaire rentre
 - [x] Monde différent à chaque partie : taille, saison, heure, météo, rivière et ponts, 15 lieux, foule à habitudes, événements de décor, bus, tram, vélos (voir 09)
 - [x] Humour : morts cartoon et fantômes, onomatopées, Gazette de Blendit en direct, Gazette du lendemain, replay des meilleurs moments
+- [x] Cible repérable d'un coup d'œil (panneau CIBLE, flèche pour le dernier), cibles partagées, Voyous qui s'éliminent entre eux
+- [x] Flash info télé sur la scène du crime, sound design synthétisé, menu animé sur la ville
 - [ ] Déploiement sur un hébergeur Node
 
 ## Étape 2 (V1) — le chaos et le bluff
@@ -36,7 +38,7 @@ Objectif : jouer une vraie partie entre amis sur Port-Cité, de l'accueil à l'�
 - Outils du Chasseur : patrouilles, radars, drone, hélico et barrages, couvre-feu
 - Événements dynamiques : panne de courant, match, manif, bus qui déraille
 - Passants à caractère, panique contagieuse, jauge de chaos, Minute Folie, modificateurs surprise
-- Chat vocal de proximité, sons
+- Chat vocal de proximité
 - Vote de la carte dans le salon
 
 ## Étape 3 (V2) — les îles et le mobile

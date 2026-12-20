@@ -30,6 +30,23 @@ Au lieu de tourner autour de leur pâté, les passants ont des habitudes : prome
 - **La Gazette de Blendit** : un bandeau d'info en bas de l'écran. Le journal local commente ce qui vient de se passer avec des blagues (« Une voiture piégée saute dans le vieux quartier. L'assureur a déjà fait savoir que « non ». »). Les brèves arrivent quelques secondes après les faits et ne citent qu'un quartier : elles amusent sans trahir personne.
 - **Fin de partie** : la Gazette du lendemain reprend les meilleures brèves, et les titres de la soirée s'enrichissent (Artificier, Pyromane, Maître nageur, Gâchette facile, Pire cambrioleur, Roi du placard…).
 
+## Flash info télé
+
+Quelques secondes après un meurtre, tous les joueurs voient apparaître en haut à droite **BLENDIT TV · EN DIRECT** : une petite caméra tourne au-dessus de la scène du crime (ruban de police, contour à la craie, journaliste avec micro et caméraman qui restent sur place), avec la brève de la Gazette en sous-titre. Le tueur a intérêt à être déjà loin.
+
+## Sound design
+
+Tout est synthétisé dans le navigateur (aucun fichier à télécharger), et coupable avec M ou le bouton SON.
+
+- **Musique** : une ligne de basse qui marche, batterie aux balais et pizzicato façon film de casse. Trois humeurs : menu (joyeuse), partie (sournoise), tension (quand on est le dernier juste avant la balance du Boss, ou quand la chaleur monte, et pendant le replay).
+- **Bruitages cartoon** : PAF, SPLAT avec un « pouet », PLOUF et bulles, BOUM, incendie, alarme de maison, sirène de police à l'arrestation, trombone triste à la bavure, petit fantôme qui fait « wouuu », pièces quand on marque, bip de la bombe qui accélère, moteur de la voiture selon la vitesse, jingle de la Gazette et des événements.
+- **Son partagé** : chaque bruit est entendu par tous les joueurs proches, plus faible avec la distance et placé à gauche ou à droite. **H** fait klaxonner (en voiture) ou siffler (à pied) : tout le monde autour l'entend, pratique pour une diversion.
+- **Ambiance** : brouhaha de la foule, rumeur du trafic, pluie, oiseaux le jour, grillons la nuit, klaxons lointains.
+
+## Menu
+
+L'accueil est la ville elle-même : une ville tirée au hasard survolée par la caméra, avec des gags en boucle (PAF, BOUM, POUET POUET…) et la météo du soir affichée. Logo qui rebondit, accroches qui changent, gros bouton JOUER, pseudo au hasard, cartes des rôles, Gazette en bas de l'écran. Le salon et l'écran de fin s'affichent par-dessus la ville.
+
 ## Replay
 
 Le serveur enregistre la position des joueurs et des voitures volées deux fois par seconde, et note les moments forts (meurtres, explosions, alarmes, arrestations, bavures, noyades). À la fin, les 4 meilleurs moments sont rejoués dans la ville : caméra qui tourne autour de l'action, ralenti au moment clé, onomatopée, titre et commentaire moqueur. On peut passer le replay ou le revoir depuis l'écran de fin.

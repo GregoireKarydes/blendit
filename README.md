@@ -30,6 +30,8 @@ Puis ouvrir <http://localhost:3000>, choisir un pseudo et **Créer une partie**.
 | Actions (affichées à l'écran selon ce qui est à portée) | E, F, R, C : couteau, pousser à l'eau, kidnapper, voler, bombe, incendie, se cacher, sortir | Clic : sélectionner un personnage |
 | Outils | | Barre du bas : caméras, contrôles de police |
 | Sauter de la voiture en marche | Espace | |
+| Klaxonner / siffler (tout le monde l'entend) | H | |
+| Couper le son | M | M |
 
 ### Options du serveur
 

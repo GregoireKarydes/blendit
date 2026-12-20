@@ -83,15 +83,20 @@ export class Game {
 
   // ---------- contrats ----------
   newContract(p) {
-    const taken = new Set(this.voyous().map((o) => o.contract?.target).filter((v) => v != null));
     const g = this.rng; let target = null;
-    for (let k = 0; k < 200; k++) {
+    // une fois sur deux on vise la cible d'un autre Voyou : course contre la montre, et parfois on arrive trop tard
+    const others = this.free().filter((o) => o !== p && o.contract && !this.dead.has(o.contract.target));
+    if (others.length && g.r() < CFG.SHARED_TARGET) {
+      const o = g.pick(others), n = this.city.people[o.contract.target], q = npcPos(n, Math.max(0, this.t));
+      if (Math.hypot(q.x - p.x, q.z - p.z) > 25) target = n;
+    }
+    for (let k = 0; k < 200 && !target; k++) {
       const n = this.city.people[g.int(0, this.city.people.length - 1)];
-      if (this.dead.has(n.id) || taken.has(n.id) || !canBeTarget(n)) continue;
+      if (this.dead.has(n.id) || !canBeTarget(n)) continue;
       const q = npcPos(n, Math.max(0, this.t));
       const d = Math.hypot(q.x - p.x, q.z - p.z);
       if (k < 150 && (d < 35 || d > 140)) continue;
-      target = n; break;
+      target = n;
     }
     if (!target) return;
     let method = g.pick(Object.keys(CFG.METHODS));
@@ -104,7 +109,9 @@ export class Game {
       traits: ['hat', 'out', 'acc'].map((k) => traitText(target.look, k)), district: DISTRICT_NAMES[npcDistrict(this.city, target)],
     };
     p.contract = c;
-    p.send({ type: 'contract', contract: { ...c, mult: CFG.CONTRACT_MULT, methodLabel: CFG.METHODS[method].label } });
+    const rivals = this.free().filter((o) => o !== p && o.contract && o.contract.target === target.id);
+    p.send({ type: 'contract', contract: { ...c, mult: CFG.CONTRACT_MULT, methodLabel: CFG.METHODS[method].label, rivals: rivals.length } });
+    for (const o of rivals) o.send({ type: 'ev', kind: 'rival', text: 'Un autre Voyou vient de recevoir la même cible que toi. Dépêche-toi !' });
   }
   endContract(p, reason) {
     if (!p.contract) return;
@@ -163,18 +170,22 @@ export class Game {
         this.toHunter({ type: 'ev', kind: 'feed', text: `Trop tard : une victime a été éliminée (${m.label})` });
         this.highlight(x, z, method, `${p.name} : ${m.label}`, 3 + pts / 20);
         this.endContract(p, 'done');
-        this.pushNews(headline(method, { q }));
+        this.pushNews(headline(method, { q }), undefined, { x, z, kind: method });
       } else {
         p.stats.innocents++;
         if (!quiet) {
           p.send({ type: 'ev', kind: 'points', pts: 0, label: 'Ce n’était pas ta cible : 0 point', x: r2(x), z: r2(z), witnesses: w });
           this.highlight(x, z, method, `${p.name} se trompe de victime`, 2);
-          this.pushNews(headline(Math.random() < 0.5 ? 'innocent' : method, { q }));
+          this.pushNews(headline(Math.random() < 0.5 ? 'innocent' : method, { q }), undefined, { x, z, kind: method });
         }
       }
     }
     // la cible d'un autre joueur vient de mourir : il en reçoit une nouvelle
-    for (const o of this.free()) if (o !== p && o.contract && o.contract.target === npc) { o.send({ type: 'ev', kind: 'feed', text: 'Ta cible vient de mourir… pas de ta main. Le Boss t’en envoie une autre.' }); this.endContract(o, 'stolen'); }
+    for (const o of this.free()) if (o !== p && o.contract && o.contract.target === npc) {
+      o.send({ type: 'ev', kind: 'tooLate', x: r2(x), z: r2(z), rival: isTarget, text: isTarget ? 'TROP TARD ! Un autre Voyou t’a volé ta cible.' : 'Ta cible vient de mourir… pas de ta main. Le Boss t’en envoie une autre.' });
+      if (isTarget) this.highlight(x, z, method, `${p.name} grille la politesse à ${o.name}`, 4);
+      this.endContract(o, 'stolen');
+    }
   }
   quarter(x, z) { return QNAMES[districtAt(this.city, x, z)] || 'en ville'; }
   ready(p, k) { return (p.cd[k] || 0) <= this.t; }
@@ -185,10 +196,33 @@ export class Game {
     for (const n of this.city.people) { if (this.dead.has(n.id)) continue; const q = npcPos(n, this.t); if (q.hidden) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; best = { id: n.id, ...q }; } }
     return best;
   }
+  // un Voyou peut en éliminer un autre : la victime est hors jeu (elle devient indic), le tueur gagne des points
+  nearestPlayer(p, x, z, range, footOnly = true) {
+    let best = null, bd = range;
+    for (const o of this.free()) { if (o === p || o.hidden || (footOnly && o.mode !== 'foot')) continue; const d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; best = o; } }
+    return best ? { o: best, d: bd } : null;
+  }
+  killPlayer(p, v, method, x, z) {
+    if (!v || v.arrested) return;
+    if (v.mode === 'car') { const car = this.cars[v.carId]; if (car) car.driver = null; v.mode = 'foot'; v.carId = null; }
+    if (v.hidden) { const h = this.houses[v.hidden.house]; if (h) h.guest = null; v.hidden = null; }
+    v.arrested = true; v.killed = true; v.role = 'indic'; v.stats.elimine = 1;
+    if (v.contract) this.endContract(v, 'dead');
+    this.toAll({ type: 'ev', kind: 'pkill', aid: v.aid, method, x: r2(x), z: r2(z), text: `${v.name} a été éliminé par un autre Voyou !` });
+    v.send({ type: 'role', role: 'indic', killed: true });
+    if (p) {
+      this.addScore(p, CFG.PLAYER_KILL_PTS); p.stats.rivaux = (p.stats.rivaux || 0) + 1;
+      p.send({ type: 'ev', kind: 'points', pts: CFG.PLAYER_KILL_PTS, label: `C’était un Voyou ! ${v.name} est éliminé`, x: r2(x), z: r2(z), big: true });
+      this.incident(p, x, z, CFG.METHODS[method]?.noise || 15, 'Règlement de comptes', true);
+      this.highlight(x, z, method, `${p.name} élimine ${v.name}`, 6);
+      this.pushNews(headline('pkill', { name: v.name, q: this.quarter(x, z) }), undefined, { x, z, kind: method });
+    }
+    if (!this.free().length) this.end();
+  }
   nearWater(x, z, r) { for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; for (const d of [r * 0.5, r]) if (isWater(this.city, x + Math.cos(a) * d, z + Math.sin(a) * d)) return true; } return false; }
 
   // ---------- la Gazette et le replay ----------
-  pushNews(text, delay) { if (text) { this.news.push({ at: this.t + (delay ?? 5 + Math.random() * 6), text }); (this.allNews || (this.allNews = [])).push(text); } }
+  pushNews(text, delay, loc) { if (text) { this.news.push({ at: this.t + (delay ?? 5 + Math.random() * 6), text, loc }); (this.allNews || (this.allNews = [])).push(text); } }
   highlight(x, z, kind, title, weight) { if (this.t >= 0) this.highlights.push({ t: this.t, x: r2(x), z: r2(z), kind, title, w: weight }); }
   record() {
     const chars = this.voyous().filter((p) => p.x || p.z).map((p) => [p.aid, r2(p.x), r2(p.z), r2(p.yaw || 0), p.mode === 'car' ? p.carId : -1, p.hidden || p.arrested ? 1 : 0]);
@@ -280,6 +314,7 @@ export class Game {
       if (sp > CFG.RUNOVER_SPEED && this.ready(p, 'ecraser')) {
         const n = this.nearestNpc(car.x, car.z, CFG.RUNOVER_RANGE, p.contract?.target);
         if (n) { this.useCd(p, 'ecraser'); this.killNpc(p, n.id, 'ecraser', n.x, n.z); }
+        else { const pl = this.nearestPlayer(p, car.x, car.z, CFG.RUNOVER_RANGE); if (pl) { this.useCd(p, 'ecraser'); this.killPlayer(p, pl.o, 'ecraser', pl.o.x, pl.o.z); } }
       }
       if (this.hunter && car.trunk != null) for (const cp of this.hunter.checkpoints) if (Math.hypot(cp.x - car.x, cp.z - car.z) < CFG.CHECKPOINT_RADIUS) { this.arrest(p, 'Contrôle de police : un kidnappé dans le coffre !'); break; }
       return;
@@ -297,11 +332,15 @@ export class Game {
     const carAt = (id) => { const car = this.cars[id]; return car && !car.sinking && !car.wreck && Math.hypot(car.x - p.x, car.z - p.z) <= CFG.ACT_RANGE + 1 ? car : null; };
     if (p.mode === 'foot' && m.a === 'knife') {
       if (!this.ready(p, 'couteau')) return deny('couteau');
-      const n = this.nearestNpc(p.x, p.z, CFG.KNIFE_RANGE + 1.5, tgt); if (!n) return;
+      const n = this.nearestNpc(p.x, p.z, CFG.KNIFE_RANGE + 1.5, tgt), pl = this.nearestPlayer(p, p.x, p.z, CFG.KNIFE_RANGE + 1.5);
+      if (pl && (!n || (n.id !== tgt && pl.d < Math.hypot(n.x - p.x, n.z - p.z)))) { this.useCd(p, 'couteau'); return this.killPlayer(p, pl.o, 'couteau', pl.o.x, pl.o.z); }
+      if (!n) return;
       this.useCd(p, 'couteau'); return this.killNpc(p, n.id, 'couteau', n.x, n.z);
     }
     if (p.mode === 'foot' && m.a === 'push') {
       if (!this.ready(p, 'pousser')) return deny('pousser');
+      const pl = this.nearestPlayer(p, p.x, p.z, CFG.PUSH_RANGE + 1.5);
+      if (pl && this.nearWater(pl.o.x, pl.o.z, CFG.PUSH_WATER) && this.ready(p, 'pousser')) { const n0 = this.nearestNpc(p.x, p.z, CFG.PUSH_RANGE + 1.5, tgt); if (!n0 || (n0.id !== tgt && pl.d < Math.hypot(n0.x - p.x, n0.z - p.z))) { this.useCd(p, 'pousser'); this.toAll({ type: 'ev', kind: 'splash', x: r2(pl.o.x), z: r2(pl.o.z) }); return this.killPlayer(p, pl.o, 'pousser', pl.o.x, pl.o.z); } }
       const n = this.nearestNpc(p.x, p.z, CFG.PUSH_RANGE + 1.5, tgt); if (!n || !this.nearWater(n.x, n.z, CFG.PUSH_WATER)) return p.send({ type: 'ev', kind: 'feed', text: 'Il faut être au bord de l’eau pour pousser quelqu’un dedans' });
       this.useCd(p, 'pousser'); this.toAll({ type: 'ev', kind: 'splash', x: r2(n.x), z: r2(n.z) }); return this.killNpc(p, n.id, 'pousser', n.x, n.z);
     }
@@ -350,6 +389,7 @@ export class Game {
       return this.drive(p, car);
     }
     if ((m.a === 'exit' || m.a === 'jump') && p.mode === 'car') return this.leaveCar(p, m.a === 'jump');
+    if (m.a === 'honk' && this.t - (p.honkT || -9) > 1) { p.honkT = this.t; this.toAll({ type: 'ev', kind: 'sound', s: p.mode === 'car' ? 'horn' : 'whistle', x: r2(p.x), z: r2(p.z) }); }
   }
   // ---------- maisons ----------
   alarm(p, h, text) {
@@ -470,6 +510,7 @@ export class Game {
     const victims = [];
     if (car.trunk != null) { victims.push(car.trunk); this.dead.delete(car.trunk); car.trunk = null; }
     for (const n of this.city.people) { if (this.dead.has(n.id)) continue; const q = npcPos(n, this.t); if (!q.hidden && Math.hypot(q.x - x, q.z - z) < CFG.BOMB_RADIUS) victims.push(n.id); }
+    for (const o of this.free()) if (o.mode === 'foot' && !o.hidden && o !== owner && Math.hypot(o.x - x, o.z - z) < CFG.BOMB_RADIUS) this.killPlayer(owner || null, o, 'bombe', o.x, o.z);
     const tgt = owner?.contract?.target;
     victims.sort((a, b) => (b === tgt) - (a === tgt));
     if (!victims.length && owner) { this.incident(owner, x, z, CFG.METHODS.bombe.noise, 'Explosion', true); owner.send({ type: 'ev', kind: 'points', pts: 0, label: 'BOUM ! Personne autour…', x: r2(x), z: r2(z) }); this.pushNews(headline('bombe', { q: this.quarter(x, z) })); }
@@ -477,7 +518,7 @@ export class Game {
     for (const v of victims) this.killNpc(owner || null, v, 'bombe', x, z, true);
     if (victims.length) {
       this.highlight(x, z, 'bombe', `BOUM : ${victims.length} victime${victims.length > 1 ? 's' : ''}`, 3 + victims.length);
-      if (!hitTarget) { if (owner) owner.send({ type: 'ev', kind: 'points', pts: 0, label: `BOUM ! ${victims.length} passant${victims.length > 1 ? 's' : ''}, mais pas ta cible : 0 point`, x: r2(x), z: r2(z), big: true }); this.pushNews(headline('bombe', { q: this.quarter(x, z) })); }
+      if (!hitTarget) { if (owner) owner.send({ type: 'ev', kind: 'points', pts: 0, label: `BOUM ! ${victims.length} passant${victims.length > 1 ? 's' : ''}, mais pas ta cible : 0 point`, x: r2(x), z: r2(z), big: true }); this.pushNews(headline('bombe', { q: this.quarter(x, z) }), undefined, { x, z, kind: 'bombe' }); }
     }
   }
   burnOut(car) {
@@ -499,7 +540,7 @@ export class Game {
     }
     if (this.t >= this.nextCalmT) { this.nextCalmT = this.t + 55 + Math.random() * 40; if (!this.news.length) this.pushNews(calmHeadline(), 0); }
     const due = this.news.filter((n) => n.at <= this.t);
-    if (due.length) { this.news = this.news.filter((n) => n.at > this.t); this.nextCalmT = Math.max(this.nextCalmT, this.t + 30); for (const n of due.slice(0, 2)) this.toAll({ type: 'news', text: n.text }); }
+    if (due.length) { this.news = this.news.filter((n) => n.at > this.t); this.nextCalmT = Math.max(this.nextCalmT, this.t + 30); for (const n of due.slice(0, 2)) this.toAll({ type: 'news', text: n.text, tv: n.loc ? { x: r2(n.loc.x), z: r2(n.loc.z), kind: n.loc.kind } : null }); }
   }
   giveClue() {
     const active = this.free().filter((p) => p.contract);
@@ -547,10 +588,10 @@ export class Game {
   }
   end() {
     if (this.ended) return; this.ended = true; clearInterval(this.timer);
-    const vs = this.voyous().map((p) => ({ name: p.name, score: p.score, arrested: p.arrested, stats: p.stats }));
+    const vs = this.voyous().map((p) => ({ name: p.name, score: p.score, arrested: p.arrested, killed: !!p.killed, stats: p.stats }));
     const ranking = [...vs.filter((v) => !v.arrested).sort((a, b) => b.score - a.score), ...vs.filter((v) => v.arrested).sort((a, b) => b.score - a.score)];
     const H = this.hunter, hp = H && this.players.get(H.id);
-    const needed = Math.ceil(vs.length / 2);
+    const needed = Math.max(1, Math.ceil(vs.filter((v) => !v.killed).length / 2));
     const hunter = H ? { name: hp?.name || 'Chasseur', arrested: H.arrested, needed, win: H.arrested >= needed, innocents: H.innocents } : null;
     const best = (f, min = 1) => { const v = vs.map((x) => [x, f(x.stats)]).sort((a, b) => b[1] - a[1])[0]; return v && v[1] >= min ? v : null; };
     const titles = [];
@@ -567,6 +608,7 @@ export class Game {
     add(best((s) => s.innocents), 'Gâchette facile', (n) => `${n} innocent${n > 1 ? 's' : ''} tué${n > 1 ? 's' : ''} pour rien`);
     add(best((s) => s.alarmes), 'Pire cambrioleur', (n) => `${n} fois jeté${n > 1 ? 's' : ''} dehors par un habitant`);
     add(best((s) => s.cachettes, 2), 'Roi du placard', (n) => `${n} cachettes réussies`);
+    add(best((s) => s.rivaux || 0), 'Chasseur de primes', (n) => `${n} Voyou${n > 1 ? 's' : ''} éliminé${n > 1 ? 's' : ''}`);
     if (hunter && hunter.innocents) titles.push({ title: 'Chasseur myope', name: hunter.name, why: `${hunter.innocents} innocent${hunter.innocents > 1 ? 's' : ''} arrêté${hunter.innocents > 1 ? 's' : ''}` });
     this.toAll({ type: 'end', N: this.city.N, seed: this.seed, replay: this.replay(), headlines: (this.allNews || []).filter((x) => !x.startsWith('Météo')).sort(() => Math.random() - 0.5).slice(0, 3), looks: this.voyous().map((p) => ({ aid: p.aid, look: p.look, name: p.name })), ranking, winner: ranking.find((v) => !v.arrested)?.name || null, hunter, titles, practice: this.practice });
     this.onEnd();

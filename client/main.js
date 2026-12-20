@@ -2,12 +2,19 @@
 import { World } from './render.js';
 import { Play } from './play.js';
 import { Replay } from './replay.js';
+import { MenuScene } from './menu.js';
+import * as A from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let ws = null, ready = false, queue = [], lobby = null, play = null, world = null, myId = null, lastEnd = null, replay = null;
 
-function show(id) { for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; }
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
+  $('btn-sound').hidden = id === 'game';
+  if (id === 'home' || id === 'lobby') { const amb = menu.start(); if (amb) $('h-amb').textContent = 'Ce soir à Blendit : ' + amb; }
+  if (id === 'end') A.music('menu');
+}
 function toast(text) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => (t.hidden = true), 3500); }
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } }
 
@@ -22,13 +29,13 @@ function send(m) { if (ready) ws.send(JSON.stringify(m)); else { queue.push(m); 
 function name() { const n = $('name').value.trim() || 'Anonyme'; store('blendit-name', n); return n; }
 
 function handle(m) {
+  if (m.type === 'lobby' && !lobby) A.play('event');
   if (m.type === 'welcome') { myId = m.id; return; }
   if (m.type === 'error') { $('home-err').textContent = m.text; toast(m.text); return; }
   if (m.type === 'lobby') { lobby = m; renderLobby(); if (!play && !replay && $('end').hidden) show('lobby'); history.replaceState(null, '', '?room=' + m.code); return; }
   if (m.type === 'start') {
     if (play) play.destroy();
-    show('game');
-    if (!world) world = new World($('view')); else world.resize();
+    menu.stop(); show('game'); world.resize();
     play = new Play(world, m, send, $('hud'));
     window.BL = play;
     return;
@@ -36,6 +43,7 @@ function handle(m) {
   if (m.type === 'end') {
     if (play) { play.destroy(); play = null; }
     lastEnd = m; renderEnd(m);
+    A.play('fanfare');
     if (m.replay && m.replay.length && world) startReplay(); else show('end');
     return;
   }
@@ -43,7 +51,7 @@ function handle(m) {
 }
 
 function startReplay() {
-  show('game'); if (replay) replay.finish();
+  menu.stop(); show('game'); if (replay) replay.finish();
   replay = new Replay(world, lastEnd, $('hud'), () => { replay = null; show('end'); });
 }
 function renderLobby() {
@@ -67,12 +75,25 @@ function renderEnd(m) {
   $('e-title').textContent = m.winner ? `${m.winner} gagne !` : 'Tous les Voyous sont tombés';
   const H = m.hunter;
   $('e-hunter').innerHTML = H ? `<div class="pan hres ${H.win ? 'win' : ''}">Chasseur <b>${esc(H.name)}</b> : ${H.arrested} arrestation${H.arrested > 1 ? 's' : ''} (il en fallait ${H.needed}) · <b>${H.win ? 'victoire du Chasseur' : 'le Chasseur a perdu'}</b>${H.innocents ? ` · ${H.innocents} bavure${H.innocents > 1 ? 's' : ''}` : ''}</div>` : '';
-  $('e-rank').innerHTML = m.ranking.map((v, i) => `<div class="rk ${v.arrested ? 'out' : ''}"><span>${i + 1}. ${esc(v.name)}${v.arrested ? ' <i>(arrêté)</i>' : ''}</span><b>${v.score} pts</b></div>`).join('') || '<div class="mut">Aucun Voyou</div>';
+  $('e-rank').innerHTML = m.ranking.map((v, i) => `<div class="rk ${v.arrested ? 'out' : ''}"><span>${i + 1}. ${esc(v.name)}${v.killed ? ' <i>(éliminé par un rival)</i>' : v.arrested ? ' <i>(arrêté)</i>' : ''}</span><b>${v.score} pts</b></div>`).join('') || '<div class="mut">Aucun Voyou</div>';
   $('btn-replay').hidden = !(m.replay && m.replay.length);
   $('e-gazette').innerHTML = m.headlines && m.headlines.length ? `<h2>La Gazette du lendemain</h2>${m.headlines.map((h) => `<div class="gz">${esc(h)}</div>`).join('')}` : '';
   $('e-titles').innerHTML = m.titles.map((t) => `<div class="title-card"><div class="disp">${esc(t.title)}</div><b>${esc(t.name)}</b><div class="mut">${esc(t.why)}</div></div>`).join('') || '<div class="mut">Partie trop sage pour décerner des titres.</div>';
 }
 
+world = new World($('view'));
+const menu = new MenuScene(world);
+show('home');
+// accroches qui défilent, pseudo au hasard, Gazette de l'accueil, bouton son
+const TAGS = ['Fonds-toi dans la foule.', 'Tue ta cible. Pas la grand-mère.', 'Saute AVANT l’eau.', 'Le Boss balance les plus sages.', 'Un placard, c’est une cachette. Jusqu’à ce que le proprio rentre.', 'BOUM dans 10 secondes.', 'Arrive avant l’autre Voyou.'];
+let tagI = 0; setInterval(() => { const el = $('tagline'); if (!el || $('home').hidden) return; tagI = (tagI + 1) % TAGS.length; el.textContent = TAGS[tagI]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }, 3200);
+const NEWS = ['Le maire assure que « la ville est parfaitement sûre ». Il ne sort plus sans casque.', 'Sondage : 87 % des habitants trouvent leurs voisins « un peu louches ».', 'Petite annonce : vends coffre de voiture, très spacieux, quelques taches.', 'Insolite : un chat élu « habitant le plus suspect » de l’année.', 'La boulangerie lance la baguette « anti-kidnapping ». Personne ne sait ce que c’est.', 'Record : 3 jours sans incident. Ah non, pardon, 3 minutes.', 'Le port signale encore 12 voitures au fond de l’eau. « Une mode », selon la capitainerie.'];
+let newsI = 0; const nextNews = () => { const el = $('home-news'); el.textContent = NEWS[newsI++ % NEWS.length]; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; }; nextNews(); setInterval(nextNews, 24000);
+const N1 = ['Captain', 'Ninja', 'Grand', 'Petit', 'Mister', 'Super', 'Lord', 'Tonton'], N2 = ['Paupiette', 'Raton', 'Saucisson', 'Croissant', 'Moustache', 'Fromage', 'Pigeon', 'Bigoudi'];
+$('btn-dice').onclick = () => { $('name').value = N1[Math.floor(Math.random() * N1.length)] + N2[Math.floor(Math.random() * N2.length)]; A.play('click'); };
+const renderSound = () => { const b = $('btn-sound'); b.textContent = A.isMuted() ? 'SON ✕' : 'SON'; b.classList.toggle('off', A.isMuted()); };
+$('btn-sound').onclick = () => { A.setMuted(!A.isMuted()); renderSound(); }; renderSound();
+document.addEventListener('click', (e) => { if (e.target.closest('.btn,.mini')) A.play('click'); });
 $('name').value = store('blendit-name') || '';
 $('btn-create').onclick = () => send({ type: 'create' });
 $('btn-quick').onclick = () => send({ type: 'quick' });

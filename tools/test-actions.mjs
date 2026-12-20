@@ -48,4 +48,14 @@ g.message(1, { type: 'act', a: 'hide', house: h2.id, x: p.x, z: p.z }); ok(!p.hi
 let surv = [10, 20, 30].map((s) => Math.exp(-(CFG.HOUSE_RISK_BASE * s + CFG.HOUSE_RISK_GROWTH * s * s / 2)));
 console.log('chance de rester tranquille 10/20/30 s :', surv.map((v) => Math.round(v * 100) + '%').join(' / '));
 console.log('Gazette :', msgs.filter((m) => m.type === 'news').length, 'brèves ; ex :', msgs.filter((m) => m.type === 'news').slice(-2).map((m) => m.text).join(' | '));
+// 9. un Voyou en élimine un autre
+const m2 = []; const a = { id: 11, name: 'A', send: (m) => m2.push(m) }, bb = { id: 12, name: 'B', send: () => {} };
+const g2 = new Game({ players: [a, bb], hunter: null, onEnd: () => {} }); clearInterval(g2.timer);
+for (let k = 0; k < 100; k++) { now += 50; g2.tick(); }
+const pa = g2.players.get(11), pb = g2.players.get(12);
+pb.x = pa.x + 0.8; pb.z = pa.z; // B juste à côté de A, loin des passants ? on vide les passants proches pour le test
+for (const n of g2.city.people) { const q = npcPos(n, g2.t); if (Math.hypot(q.x - pa.x, q.z - pa.z) < 5) g2.dead.add(n.id); }
+g2.message(11, { type: 'act', a: 'knife', x: pa.x, z: pa.z });
+ok(pb.arrested && pb.killed && pa.score === CFG.PLAYER_KILL_PTS, 'Voyou éliminé par un autre : +' + pa.score + ' pts, la victime devient indic');
+g2.stop();
 process.exit(0);

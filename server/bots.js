@@ -86,6 +86,8 @@ export class VoyouBot {
       if (m.kicked) { (this.bad || (this.bad = new Map())).set(m.house ?? this.lastHouse, t + 200); this.fleeUntil = t + rand(5, 9); this.fleeGoal = this.farPoint(); this.running = this.lv === 'facile'; }
     }
     if (m.type === 'ev' && m.kind === 'cooldown') this.pauseUntil = t + Math.min(3, m.left);
+    if (m.type === 'ev' && m.kind === 'rival') this.rivalAlert = true;
+    if (m.type === 'contract' && m.contract) this.rivalAlert = !!m.contract.rivals;
     if (m.type === 'ev' && m.kind === 'denounce' && m.me) {
       const h = this.nearHouse(45);
       if (h && chance(this.lv === 'facile' ? 0.3 : 0.6)) { this.hideGoal = h; this.path = []; }
@@ -162,6 +164,11 @@ export class VoyouBot {
     }
     else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t)) {
       const tq = npcPos(this.g.city.people[c.target], t), d = Math.hypot(tq.x - p.x, tq.z - p.z);
+      // course à la même cible : un bot attentif repère le rival qui rôde autour et le règle à l'arme blanche
+      if (this.rivalAlert && d < 12 && !(p.cd.couteau > t)) {
+        const r = this.g.free().find((o) => o !== p && o.mode === 'foot' && !o.hidden && o.contract && o.contract.target === c.target && Math.hypot(o.x - p.x, o.z - p.z) < CFG.KNIFE_RANGE + 0.5);
+        if (r && chance(dt * { facile: 0.15, moyen: 0.4, fort: 0.9 }[this.lv])) { this.pauseUntil = t + humanDelay(0.6); return this.act('knife'); }
+      }
       if (d < CFG.PUSH_RANGE && (this.method === 'pousser' || chance(0.3)) && this.g.nearWater(tq.x, tq.z, CFG.PUSH_WATER) && !(p.cd.pousser > t) && this.witnesses(tq.x, tq.z, CFG.METHODS.pousser.noise, c.target) <= this.L.maxWit + 1) { this.pauseUntil = t + humanDelay(0.8); return this.act('push'); }
       if (d < CFG.KNIFE_RANGE + (this.lv === 'facile' ? 0.6 : -0.2)) strike = this.tryStrike(t, tq, c);
       // viser là où la cible va être, comme un joueur qui lui coupe la route

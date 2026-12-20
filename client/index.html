@@ -10,34 +10,35 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
+<div id="view"></div>
+<button class="sound-btn" id="btn-sound" aria-label="Couper ou remettre le son"></button>
+
 <section id="home" class="screen">
   <div class="home-wrap">
     <div class="home-left">
-      <div class="kicker">PARTY GAME · 2 À 11 JOUEURS · DANS LE NAVIGATEUR</div>
-      <h1 class="logo">BLENDIT</h1>
-      <p class="tagline">Fonds-toi dans la foule. Remplis tes contrats. Échappe au Chasseur.</p>
-      <label class="field">Ton pseudo<input id="name" maxlength="16" autocomplete="nickname" placeholder="ex. Greg"></label>
-      <div class="row">
-        <button class="btn yellow big" id="btn-create">Créer une partie</button>
-        <button class="btn outline big" id="btn-quick">Partie aléatoire</button>
+      <div class="chip" id="h-amb">Ce soir à Blendit…</div>
+      <h1 class="logo" aria-label="BLENDIT"><span>B</span><span>L</span><span>E</span><span>N</span><span>D</span><span>I</span><span>T</span></h1>
+      <p class="tagline" id="tagline">Fonds-toi dans la foule.</p>
+      <div class="pan play-card">
+        <label class="field">Ton pseudo
+          <span class="name-row"><input id="name" maxlength="16" autocomplete="nickname" placeholder="ex. Greg"><button class="btn dice" id="btn-dice" title="Pseudo au hasard" aria-label="Pseudo au hasard">?!</button></span>
+        </label>
+        <button class="btn mega" id="btn-quick">JOUER !</button>
+        <div class="row">
+          <button class="btn yellow" id="btn-create">Partie entre potes</button>
+          <span class="join"><input id="code" maxlength="4" placeholder="CODE" class="code" aria-label="Code du salon"><button class="btn" id="btn-join">Rejoindre</button></span>
+        </div>
+        <div class="err" id="home-err" role="alert"></div>
       </div>
-      <div class="row">
-        <label class="field">Code du salon<input id="code" maxlength="4" placeholder="ex. K7QZ" class="code"></label>
-        <button class="btn" id="btn-join">Rejoindre</button>
-      </div>
-      <div class="err" id="home-err" role="alert"></div>
     </div>
-    <div class="home-right pan">
-      <h2>Comment on joue</h2>
-      <ol class="rules">
-        <li><b>Voyous</b> : vous êtes cachés parmi 300 passants. Chacun a un contrat : éliminer une cible décrite par ses traits. Couteau 10 pts, écraser 20 pts, plongeon au port 50 pts.</li>
-        <li><b>Chasseur</b> : vue du ciel, alertes des témoins, indices sur les victimes, caméras et contrôles de police. Clique sur quelqu'un pour l'arrêter… mais gare aux bavures.</li>
-        <li>Toutes les 90 s, le Boss <b>dénonce</b> le Voyou le plus sage au Chasseur.</li>
-        <li>Seul, tu lances un <b>entraînement</b> de 5 min.</li>
-      </ol>
-      <a class="demo" href="/demo.html" target="_blank" rel="noopener">Voir la ville en démo animée</a>
+    <div class="home-right">
+      <div class="role-card c1"><div class="rc-t">VOYOU</div><p>Fonds-toi parmi 400 passants. Un panneau <b>CIBLE</b> flotte au-dessus de ta victime : couteau, bombe, plongeon… mais un autre Voyou la vise peut-être aussi.</p></div>
+      <div class="role-card c2"><div class="rc-t">CHASSEUR</div><p>Vu du ciel, avec caméras, indices et barrages. Arrête les Voyous… et pas la grand-mère.</p></div>
+      <div class="role-card c3"><div class="rc-t">LE BOSS</div><p>Toutes les 90 s, il balance le plus sage au Chasseur. Alors fais du bruit.</p></div>
+      <a class="demo" href="/demo.html" target="_blank" rel="noopener">Voir la démo animée</a>
     </div>
   </div>
+  <div class="ticker home-tk"><span class="tk-lbl">LA GAZETTE</span><div class="tk-txt"><span id="home-news"></span></div></div>
 </section>
 
 <section id="lobby" class="screen" hidden>
@@ -55,7 +56,6 @@
 </section>
 
 <section id="game" class="screen" hidden>
-  <div id="view"></div>
   <div id="hud"></div>
 </section>
 
