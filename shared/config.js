@@ -113,3 +113,21 @@ export function actAt(t, duration) {
 }
 export const ACT_NAMES = { 1: 'Acte 1 · Mise en jambes', 2: 'Acte 2 · Ça se corse', 3: 'Acte 3 · Le grand chaos', 4: 'PANIQUE GÉNÉRALE' };
 export const ACT_UNLOCKS = { 2: 'Débloqué : pousser à l’eau, kidnapper (plongeon) et se cacher dans les maisons', 3: 'Débloqué : voitures piégées et incendies', 4: 'Dernière minute : tous les points ×2 et la foule s’affole !' };
+
+// ---------- « Même cible pour tous » : tout le monde à pied, policiers infiltrés ----------
+export const MODE = {
+  // une seule touche pour tuer : couteau par défaut, poussée si la victime est au bord de l'eau, bombe collée si on en porte une
+  KILL: { couteau: { pts: 10, noise: 10, cd: 5, label: 'Couteau' }, pousser: { pts: 20, noise: 12, cd: 6, label: 'Poussé à l’eau' }, ecraser: { pts: 20, noise: 18, cd: 3, label: 'Écrasé' }, bombe: { pts: 30, noise: 40, cd: 0, label: 'Bombe à retardement' } },
+  KILL_RANGE: 2.4, PUSH_WATER: 6, STICKY: 6, BOMB_RADIUS: 6.5,
+  CRATES_PER_BLOCKS: 0.35, CRATE_RESPAWN: 35, CRATE_RANGE: 1.6, // caisses de bombes à ramasser en passant dessus
+  NEXT_TARGET: 4, FAVORED_MULT: 2, // la méthode du moment rapporte ×2
+  PLAYER_KILL: 30, POLICE_KILL: 30, // éliminer un autre Voyou ou un policier
+  DOWN: 8, // secondes avant de revenir en jeu (avec la moitié de ses points)
+  ARREST_PTS: 25, ARREST_RANGE: 2.4, BAVURE_PTS: 10, BAVURE_STUN: 5,
+  TRAP_MAX: 3, TRAP_EVERY: 10, TRAP_RANGE: 1.5, TRAP_STUCK: 3.5, // piège à filet invisible posé par la police
+  DECOY_EVERY: 40, DECOY_TIME: 30, // leurre : un sosie de la cible ; le Voyou qui l'attaque est pris
+  FLAIR_EVERY: 25, FLAIR_RADIUS: 22, FLAIR_TIME: 5, // flair : les Voyous « chauds » ou pressés autour se trahissent
+  MARK_TIME: 6, DENOUNCE_EVERY: 60, POLICE_FROM: 6,
+  SMOKE_EVERY: 30, SMOKE_TIME: 8, SMOKE_R: 6, OUTFIT_EVERY: 45, OUTFIT_TIME: 1.5,
+  CAM_MAX: 2, CAM_EVERY: 15, CAM_R: 12, VEST_EVERY: 40, VEST_RANGE: 5, VEST_STUN: 2.5, // 2 policiers à partir de 6 joueurs
+};

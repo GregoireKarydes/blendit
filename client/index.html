@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BLENDIT</title>
-<meta name="description" content="Party game multijoueur dans le navigateur : fonds-toi dans la foule, remplis tes contrats, échappe au Chasseur.">
+<meta name="description" content="Party game multijoueur dans le navigateur : fonds-toi dans la foule, remplis tes contrats, échappe à la police infiltrée.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
 <link rel="stylesheet" href="/style.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -32,9 +32,9 @@
       </div>
     </div>
     <div class="home-right">
-      <div class="role-card c1"><div class="rc-t">VOYOU</div><p>Fonds-toi parmi 400 passants. Un panneau <b>CIBLE</b> flotte au-dessus de ta victime : couteau, bombe, plongeon… mais un autre Voyou la vise peut-être aussi.</p></div>
-      <div class="role-card c2"><div class="rc-t">CHASSEUR</div><p>Vu du ciel, avec caméras, indices et barrages. Arrête les Voyous… et pas la grand-mère.</p></div>
-      <div class="role-card c3"><div class="rc-t">LE BOSS</div><p>Toutes les 90 s, il balance le plus sage au Chasseur. Alors fais du bruit.</p></div>
+      <div class="role-card c1"><div class="rc-t">VOYOU</div><p>Tout le monde vise la même <b>CIBLE</b>. Fonds-toi dans la foule, une seule touche pour tuer, fumigène et changement de tenue pour filer. Le premier qui la touche rafle les points.</p></div>
+      <div class="role-card c2"><div class="rc-t">POLICIER INFILTRÉ</div><p>Habillé comme un passant, à côté de la cible. Pièges, caméras, leurres, gilet : arrête les Voyous… et pas la grand-mère.</p></div>
+      <div class="role-card c3"><div class="rc-t">LE BOSS</div><p>Toutes les minutes, il balance le Voyou le plus sage à la police. Alors fais du bruit.</p></div>
       <a class="demo" href="/demo.html" target="_blank" rel="noopener">Voir la démo animée</a>
     </div>
   </div>
@@ -50,7 +50,7 @@
       <button class="btn" data-bot="facile">Facile</button><button class="btn" data-bot="moyen">Moyen</button><button class="btn" data-bot="fort">Fort</button>
     </div>
     <div class="row style-row"><label class="field">Ton style<select id="l-cosm"></select></label><div class="xp" id="l-xp"></div><button class="btn" id="btn-mic">Micro : coupé</button></div>
-    <div class="row"><label class="field">Ton rôle souhaité<select id="l-pref"><option value="any">Peu importe</option><option value="voyou">Voyou</option><option value="chasseur">Chasseur</option></select></label></div>
+    <div class="row"><label class="field">Ton rôle souhaité<select id="l-pref"><option value="any">Peu importe</option><option value="voyou">Voyou</option><option value="chasseur">Policier infiltré</option></select></label></div>
     <div id="l-info" class="mut"></div>
     <div class="row"><button class="btn red big" id="btn-start">Lancer la partie</button><button class="btn outline" id="btn-leave">Quitter</button></div>
   </div>

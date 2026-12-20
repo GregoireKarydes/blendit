@@ -135,3 +135,15 @@ Chaque carte garde les règles de base, mais apporte son propre décor, ses mét
 | Île tropicale | Noix de coco, requins depuis le ponton, jet-ski, parasol | Marée haute, tempête tropicale, fête sur la plage | Maîtres-nageurs, garde-côtes, hélico |
 | Île volcan | Lave, rocher qui dévale, geyser, téléphérique saboté | Éruption (cendres, foule qui fuit), séisme | Capteurs sismiques, barrages, drone thermique |
 | Station de ski | Avalanche, télésiège qui lâche, dameuse, stalactite | Tempête de neige, descente aux flambeaux, course | Pisteurs, caméras de pistes, motoneige |
+
+## Mode « même cible pour tous » (décembre 2026)
+
+Tout le monde est à pied dans la foule, en vue rapprochée. Une seule cible commune, connue de tous (police comprise).
+
+- **Voyous** : `E` tue (couteau, ou pousse à l'eau si c'est à côté, ou colle la bombe ramassée dans une caisse rouge). Foncer en voiture écrase. `F` fumigène (se libère d'un piège, efface le repérage). `G` change de tenue. On peut tuer les autres Voyous et les policiers infiltrés (+30).
+- **Policiers infiltrés** : `E` arrête (+25, bavure −10 sur un innocent). `R` piège invisible, `C` caméra « action suspecte », `F` leurre (sosie de la cible), `G` gilet pare-coups sur la cible, `X` flair.
+- Mourir ou être arrêté : retour 8 s plus tard avec la moitié de ses points.
+- Après chaque meurtre, la foule autour détale dans tous les sens.
+- La Gazette ne s'affiche plus pendant la partie.
+
+Tests : `node tools/test-actions.mjs` (règles du mode), `node tools/simulate.mjs moyen` (partie entre IA).

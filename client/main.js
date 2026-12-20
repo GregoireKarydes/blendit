@@ -109,7 +109,7 @@ function renderLobby() {
   const L = lobby;
   renderCosm(); if (!renderLobby.sent) { renderLobby.sent = true; if (store('blendit-cosm')) send({ type: 'cosm', c: store('blendit-cosm') }); } $('l-code').textContent = L.code;
   const host = L.you === L.host;
-  const LV = { facile: 'Facile', moyen: 'Moyen', fort: 'Fort' }, PREF = { voyou: 'veut être Voyou', chasseur: 'veut être Chasseur' };
+  const LV = { facile: 'Facile', moyen: 'Moyen', fort: 'Fort' }, PREF = { voyou: 'veut être Voyou', chasseur: 'veut être policier' };
   $('l-players').innerHTML = L.players.map((p) => p.bot
     ? `<div class="pl bot"><span class="dot"></span>${esc(p.name)} <span class="tag ${p.bot === 'fort' ? 'red' : p.bot === 'moyen' ? 'yellow' : 'green'}">IA · ${LV[p.bot]}</span>${host ? `<span class="pl-act"><button class="mini" data-lvl="${p.id}" title="Changer le niveau">niveau</button><button class="mini" data-rm="${p.id}" aria-label="Retirer ${esc(p.name)}">×</button></span>` : ''}</div>`
     : `<div class="pl"><span class="dot"></span>${esc(p.name)}${p.mic ? ' <span class="tag green">MICRO</span>' : ''}${p.host ? ' <span class="tag yellow">Hôte</span>' : ''}${p.id === L.you ? ' <span class="mut">(toi)</span>' : ''}${PREF[p.pref] ? ` <span class="mut small">${PREF[p.pref]}</span>` : ''}</div>`).join('')

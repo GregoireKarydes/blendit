@@ -1,5 +1,5 @@
 // Un salon : joueurs humains, joueurs IA, hôte, préférences de rôle, lancement d'une partie.
-import { CFG } from '../shared/config.js';
+import { CFG, MODE } from '../shared/config.js';
 import { Game } from './game.js';
 import { BOT_NAMES } from './bots.js';
 
@@ -82,7 +82,7 @@ export class Room {
       const list = pool.length ? pool : ids;
       hunter = list[this.hunterTurn % list.length]; this.hunterTurn++;
       // à partir de 8 joueurs, deux Chasseurs font équipe
-      if (ids.length >= CFG.TWO_HUNTERS) { const rest = (list.length > 1 ? list : ids).filter((id) => id !== hunter); hunter = [hunter, rest[this.hunterTurn % rest.length]]; this.hunterTurn++; }
+      if (ids.length >= MODE.POLICE_FROM) { const rest = (list.length > 1 ? list : ids).filter((id) => id !== hunter); hunter = [hunter, rest[this.hunterTurn % rest.length]]; this.hunterTurn++; }
     }
     this.state = 'game'; this.rematch = new Set();
     this.game = new Game({

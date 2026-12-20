@@ -1,7 +1,7 @@
 // Joueurs IA. Ils passent par exactement les mêmes messages que les humains (state, act, arrest, tool)
 // et n'utilisent que ce qu'un humain voit à l'écran : pas de triche sur l'identité des joueurs.
 // Ils imitent un humain : temps de réaction variables, hésitations, petits détours, erreurs selon le niveau.
-import { CFG } from '../shared/config.js';
+import { CFG, MODE } from '../shared/config.js';
 import { npcPos, stepCar, walkBlocked, Kf, traitKey, isWater } from '../shared/city.js';
 
 const { S, B } = CFG;
@@ -69,10 +69,14 @@ export class VoyouBot {
     this.g = game; this.p = p; this.lv = level; this.L = LV[level];
     this.path = []; this.replanAt = 0; this.readyAt = null; this.waitSince = null; this.pauseUntil = 0; this.fleeUntil = 0;
     this.speed = rand(...this.L.walk); this.running = false; this.nextMood = 0; this.drivePlan = null; this.stuck = 0; this.pettyAt = rand(20, 60);
-    this.wobble = rand(0, 6);
+    this.wobble = rand(0, 6); this.rivalAlert = level !== 'facile';
   }
   receive(m) {
     const t = this.g.t;
+    if (m.type === 'target' && m.id != null) { // nouvelle cible commune : on y va, plus ou moins vite
+      this.method = m.method; this.burnPlan = false; this.bombPlan = false; this.plan = null; this.readyAt = null; this.waitSince = null; this.path = [];
+      this.thinkUntil = t + humanDelay(this.L.react + 1) + (chance(this.L.distract) ? rand(3, 10) : 0);
+    }
     if (m.type === 'contract' && m.contract) {
       const meth = m.contract.method; this.method = meth;
       this.burnPlan = meth === 'incendie' && chance(this.L.plongeonP + 0.15);
@@ -107,10 +111,15 @@ export class VoyouBot {
   witnesses(x, z, r, skip) {
     let w = 0; for (const n of this.g.city.people) { if (n.id === skip || this.g.dead.has(n.id)) continue; const q = npcPos(n, this.g.t); if (Math.abs(q.x - x) < r && Math.abs(q.z - z) < r && Math.hypot(q.x - x, q.z - z) < r) w++; } return w;
   }
-  camNear(x, z) { const H = this.g.hunter; return !!H && H.cameras.some((c) => Math.hypot(c.x - x, c.z - z) < CFG.CAMERA_RADIUS + 4); }
+  camNear() { return false; }
   freeCarNear(x, z, r) { return this.g.freeCarNear(x, z, r); }
   tick(dt, t) {
-    const p = this.p; if (p.arrested || p.role !== 'voyou') return;
+    const p = this.p; if (p.down || p.role !== 'voyou') return;
+    // repéré ou pris au piège : fumigène ou changement de tenue
+    const marked = this.g.marks.some((k) => k.aid === p.aid);
+    if (t < p.stuck && !(p.cd.smoke > t) && this.lv !== 'facile' && chance(dt * 1.5)) this.g.message(p.id, { type: 'tool', tool: 'smoke' });
+    else if (marked && !(p.cd.outfit > t) && t >= p.stuck && chance(dt * 0.8)) this.g.message(p.id, { type: 'tool', tool: 'outfit' });
+    if (t < p.stuck) return this.sendState(false);
     if (p.hidden) { if (t > (this.hideUntil || 0)) this.act('exit'); return; }
     if (p.mode === 'car') return this.drive(dt, t);
     if (t < this.pauseUntil) return this.sendState(false);
@@ -279,99 +288,64 @@ export class VoyouBot {
   }
 }
 
-export class HunterBot {
-  constructor(game, p, level) {
-    this.g = game; this.p = p; this.lv = level; this.L = { ...LV[level] };
-    const w = game.city.ambiance.weather; this.L.noise *= w === 'brouillard' ? 1.7 : w === 'pluie' || w === 'neige' ? 1.25 : game.city.ambiance.time === 'nuit' ? 1.3 : 1; // on voit moins bien
-    this.alerts = []; this.tracks = new Map(); this.reveal = null; this.nextThink = 2; this.pending = null; this.lastRandom = 0; this.lastCamMove = 0;
-    this.toolsAt = rand(6, 18); this.toolsDone = 0;
-  }
+// Policier IA : il se promène près de la cible comme un passant, pose des pièges et des leurres,
+// et arrête ceux qui ont un comportement louche (course, chaleur, approche trop directe). Il se trompe parfois.
+export class PoliceBot extends VoyouBot {
+  constructor(game, p, level) { super(game, p, level); this.suspect = null; this.anchor = null; this.watch = new Map(); }
   receive(m) {
     const t = this.g.t;
-    if (m.type === 'ev' && m.kind === 'alert') this.alerts.push({ ...m, t, seenAt: t + humanDelay(this.L.hReact) });
-    if (m.type === 'ev' && m.kind === 'denounce') this.reveal = { ...m, t, act: chance(this.L.revealP), at: t + humanDelay(this.L.hReact) };
-    // une personne surlignée aux jumelles ou par un pigeon : on la regarde de près (pas toujours une bonne idée)
-    if (m.type === 'ev' && m.kind === 'mark' && m.mk === 'aid' && chance(this.lv === 'facile' ? 0.3 : 0.6)) { const o = this.g.free().find((x) => x.aid === m.id); if (o) this.alerts.push({ x: o.x, z: o.z, r: 4, t, seenAt: t + humanDelay(this.L.hReact), label: 'marque' }); }
+    if (m.type === 'you') { this.p.x = m.x; this.p.z = m.z; this.path = []; }
+    if (m.type === 'ev' && (m.kind === 'alert' || m.kind === 'denounce')) this.alarmAt = { x: m.x, z: m.z, until: t + 12 };
+    if (m.type === 'stuck') this.pauseUntil = t + m.for;
+    if (m.type === 'ev' && m.kind === 'camAlert') this.camAlert = { aid: m.aid, until: t + 3 };
   }
-  // ce que l'œil voit : tous les personnages (passants et joueurs, sans savoir qui est qui) et leur façon de bouger
-  observe(t) {
-    for (const o of this.g.free()) {
-      if (o.mode === 'car') continue;
-      const tr = this.tracks.get(o.aid) || []; tr.push({ t, x: o.x, z: o.z }); while (tr.length && t - tr[0].t > 2) tr.shift(); this.tracks.set(o.aid, tr);
-    }
+  // indices visibles par un humain : quelqu'un qui court, qui fonce vers la cible, qui sort des trottoirs
+  suspicion(o, tq) {
+    const prev = this.watch.get(o.aid), now = { x: o.x, z: o.z, t: this.g.t };
+    this.watch.set(o.aid, now);
+    let s = o.running ? 2 : 0;
+    if (prev && now.t - prev.t > 0.2) { const v = Math.hypot(now.x - prev.x, now.z - prev.z) / (now.t - prev.t); if (v > 2.3) s += 1; if (tq) { const d0 = Math.hypot(prev.x - tq.x, prev.z - tq.z), d1 = Math.hypot(now.x - tq.x, now.z - tq.z); if (d0 - d1 > 0.3 && d1 < 15) s += 1.2; } }
+    if (this.g.marks.some((k) => k.aid === o.aid)) s += 4;
+    return s;
   }
-  anomaly(c, t) {
-    if (c.kind === 'npc') return 0; // un passant suit toujours son trottoir à son rythme
-    const tr = this.tracks.get(c.id); if (!tr || tr.length < 2) return 0;
-    const a = tr[0], b = tr[tr.length - 1], sp = Math.hypot(b.x - a.x, b.z - a.z) / Math.max(0.1, b.t - a.t);
-    const { LX, LZ } = lines(this.g.city);
-    const off = Math.min(Math.min(...LX.map((x) => Math.abs(x - c.x))), Math.min(...LZ.map((z) => Math.abs(z - c.z))));
-    return (sp > 4.5 ? 2.5 : 0) + Math.min(2, Math.max(0, off - 1) * 0.6) + (sp > 2.4 ? 0.6 : 0);
-  }
-  candidates(t) {
-    const out = [];
-    for (const n of this.g.city.people) if (!this.g.dead.has(n.id)) { const q = npcPos(n, t); if (q.hidden) continue; out.push({ kind: 'npc', id: n.id, x: q.x, z: q.z }); }
-    for (const o of this.g.free()) if (o.mode !== 'car' && !o.hidden) out.push({ kind: 'aid', id: o.aid, x: o.x, z: o.z });
-    return out;
-  }
-  arrest(c) { this.g.message(this.p.id, { type: 'arrest', kind: c.kind, id: c.id }); this.nextThink = this.g.t + rand(4, 8); }
   tick(dt, t) {
-    const H = this.g.hunter; if (!H) return;
-    this.observe(t);
-    if (t > this.toolsAt && this.toolsDone < this.L.tools) this.placeTool(t);
-    if (t < this.nextThink) return;
-    this.nextThink = t + rand(0.7, 1.4);
-    if (t < H.lockUntil || H.arrests <= 0) return;
-    // 1) dénonciation du Boss : la meilleure occasion
-    const R = this.reveal;
-    if (R && R.act && t >= R.at && t - R.t < (this.L.track ? 14 : 6)) {
-      // on cherche dans le cercle les personnes qui portent le signe distinctif, et on départage au comportement
-      const looks = new Map(this.g.voyous().map((o) => [o.aid, o.look]));
-      const inZone = this.candidates(t).filter((c) => Math.hypot(c.x - R.x, c.z - R.z) < R.r + 4);
-      const match = this.lv === 'facile' ? inZone : inZone.filter((c) => traitKey(c.kind === 'npc' ? this.g.city.people[c.id].look : looks.get(c.id), R.k) === R.key);
-      if (match.length) {
-        let best = null, bs = -1;
-        for (const c of match) { const s = this.anomaly(c, t) + Math.random() * this.L.noise; if (s > bs) { bs = s; best = c; } }
-        const sure = match.length === 1 || bs > this.L.thresh || t - R.t > (this.L.smart ? 9 : 5);
-        if (sure) { this.reveal = null; return this.arrest(best); }
-      }
+    const p = this.p, L = this.L; if (p.down || p.role !== 'policier') return;
+    if (p.mode === 'car') return this.act('exit');
+    if (t < this.pauseUntil || t < p.stuck) return this.sendState(false);
+    const T = this.g.target, tq = T ? npcPos(this.g.city.people[T.id], t) : null;
+    if (tq && Math.hypot(tq.x - p.x, tq.z - p.z) < MODE.VEST_RANGE - 1 && !(p.cd.vest > t) && chance(dt * 0.5)) this.g.message(p.id, { type: 'tool', tool: 'vest' });
+    if (tq && Math.hypot(tq.x - p.x, tq.z - p.z) < 9 && !(p.cd.cam > t) && chance(dt * 0.15)) this.g.message(p.id, { type: 'tool', tool: 'cam' });
+    if (this.camAlert && t < this.camAlert.until) { const o = this.g.all().find((x) => x.aid === this.camAlert.aid); if (o && !o.down) { this.suspect = o; this.suspectUntil = t + 5; this.readyAt = t + humanDelay(L.hReact); } this.camAlert = null; }
+    // outils : leurre dès qu'une nouvelle cible apparaît, pièges sur son chemin, flair quand ça bouge
+    if (T && T.n !== this.decoyFor && !(p.cd.decoy > t) && chance(dt * 0.6)) { this.decoyFor = T.n; this.g.message(p.id, { type: 'tool', tool: 'decoy' }); }
+    if (tq && Math.hypot(tq.x - p.x, tq.z - p.z) < 10 && !(p.cd.trap > t) && chance(dt * (this.lv === 'facile' ? 0.05 : 0.2))) this.g.message(p.id, { type: 'tool', tool: 'trap' });
+    // repérer un suspect parmi les personnes proches de la cible
+    if (!this.suspect || t > this.suspectUntil) {
+      this.suspect = null;
+      const cand = this.g.alive().filter((o) => o !== p && o.mode === 'foot' && (!tq || Math.hypot(o.x - tq.x, o.z - tq.z) < 18 || Math.hypot(o.x - p.x, o.z - p.z) < 14));
+      let best = null, bs = L.thresh || 2;
+      for (const o of cand) { if (o.role === 'policier') continue; const s = this.suspicion(o, tq) + (Math.random() - 0.5) * L.noise; if (s > bs) { bs = s; best = o; } }
+      if (best && t > (this.flairT || 0) && !(p.cd.flair > t)) { this.flairT = t + 10; this.g.message(p.id, { type: 'tool', tool: 'flair' }); }
+      if (best) { this.suspect = best; this.suspectUntil = t + rand(4, 8); this.readyAt = t + humanDelay(L.hReact); }
+      // un débutant arrête parfois n'importe qui
+      if (!best && this.lv === 'facile' && tq && chance(dt * 0.02)) { const n = this.g.nearestVictim(p, p.x, p.z, 3); if (n && n.kind === 'npc') { this.act('arrest'); this.pauseUntil = t + 2; return; } }
     }
-    // 2) alertes récentes : on cherche le comportement suspect dans le cercle
-    this.alerts = this.alerts.filter((a) => t - a.t < 14);
-    const ready = this.alerts.filter((a) => t >= a.seenAt);
-    if (ready.length) {
-      const a = ready[ready.length - 1];
-      if (a.exact && a.aid != null && chance(this.lv === 'facile' ? 0.6 : 0.95)) { const o = this.g.free().find((x) => x.aid === a.aid && x.mode !== 'car' && !x.hidden); if (o) { this.alerts = []; return this.arrest({ kind: 'aid', id: o.aid }); } }
-      const cands = this.candidates(t).filter((c) => Math.hypot(c.x - a.x, c.z - a.z) < a.r * (a.indic ? 1 : 1.2));
-      let best = null, bs = -1;
-      for (const c of cands) { const s = this.anomaly(c, t) + Math.random() * this.L.noise; if (s > bs) { bs = s; best = c; } }
-      if (best && bs > this.L.thresh) { this.alerts = this.alerts.filter((x) => x !== a); return this.arrest(best); }
-    }
-    // 3) un débutant finit par arrêter quelqu'un au hasard près d'une alerte
-    if (this.L.randomArrestEvery && t - this.lastRandom > this.L.randomArrestEvery && this.alerts.length) {
-      this.lastRandom = t; const a = this.alerts[0];
-      const cands = this.candidates(t).filter((c) => Math.hypot(c.x - a.x, c.z - a.z) < a.r);
-      if (cands.length) return this.arrest(cands[Math.floor(Math.random() * cands.length)]);
-    }
-    // 4) jumelles sur la dernière alerte, puis on interroge un témoin
-    const H2 = this.g.hunter;
-    if (this.lv !== 'facile' && this.alerts.length && t > (H2.binoT || 0) && chance(0.3)) { const a = this.alerts[this.alerts.length - 1]; this.g.message(this.p.id, { type: 'bino', x: a.x, z: a.z }); }
-    if (this.L.smart && this.alerts.length && t > (H2.askT || 0)) { const a = this.alerts[this.alerts.length - 1]; const n = this.candidates(t).find((c) => c.kind === 'npc' && Math.hypot(c.x - a.x, c.z - a.z) < 12); if (n) this.g.message(this.p.id, { type: 'ask', id: n.id }); }
-    // 5) un bon chasseur déplace une caméra vers la dernière zone chaude
-    if (this.L.smart && this.alerts.length && t - this.lastCamMove > 45) {
-      const a = this.alerts[this.alerts.length - 1]; this.lastCamMove = t;
-      this.g.message(this.p.id, { type: 'tool', tool: 'camera', x: a.x + rand(-6, 6), z: a.z + rand(-6, 6) });
-    }
-  }
-  placeTool(t) {
-    this.toolsAt = t + rand(3, 9); this.toolsDone++;
-    const L = this.L;
-    if (this.toolsDone <= Math.min(L.tools, 3)) {
-      const N = this.g.city.N, a = Math.floor(rand(1, N - 2)), b = Math.floor(rand(1, N - 1));
-      this.g.message(this.p.id, { type: 'tool', tool: 'camera', x: Kf(a) + 7.4, z: Kf(b) + 7.4 });
-    } else {
-      const N = this.g.city.N, k = Math.floor(rand(1, N)), wx = this.g.city.waterX;
-      this.g.message(this.p.id, { type: 'tool', tool: 'checkpoint', x: rand(wx - 30, wx - 16), z: Kf(k) + 2.6 });
-    }
+    let goal;
+    if (this.suspect && !this.suspect.down) {
+      const o = this.suspect, d = Math.hypot(o.x - p.x, o.z - p.z);
+      if (d < CFG.KNIFE_RANGE + 0.3 && t >= (this.readyAt || 0)) { this.act('arrest'); this.suspect = null; this.pauseUntil = t + humanDelay(1); return; }
+      goal = { x: o.x, z: o.z }; this.closing = d < 10;
+    } else if (this.alarmAt && t < this.alarmAt.until) goal = this.alarmAt;
+    else if (tq) {
+      // rester à une distance « naturelle » de la cible, en faisant semblant de flâner
+      if (!this.anchor || t > this.anchor.until || Math.hypot(this.anchor.x - tq.x, this.anchor.z - tq.z) > 14) { const a = Math.random() * 6.28; this.anchor = { x: tq.x + Math.cos(a) * rand(5, 10), z: tq.z + Math.sin(a) * rand(5, 10), until: t + rand(4, 8) }; }
+      goal = this.anchor; this.closing = false;
+      if (Math.hypot(goal.x - p.x, goal.z - p.z) < 1.5) return this.sendState(false);
+    } else return this.sendState(false);
+    const gd = this.pathGoal ? Math.hypot(goal.x - this.pathGoal.x, goal.z - this.pathGoal.z) : 1e9;
+    if (!this.path.length || gd > 2 || t > this.replanAt) { this.path = sidewalkRoute(p, goal, this.g.city); this.pathGoal = { x: goal.x, z: goal.z }; this.replanAt = t + rand(1, 2); }
+    this.walk(dt, t);
   }
 }
+// les anciennes parties avec Chasseur vu du ciel n'existent plus
+export const HunterBot = PoliceBot;

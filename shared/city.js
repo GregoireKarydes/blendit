@@ -310,7 +310,23 @@ export function rectPos(r, s, dir) {
 const ENTER = 5;
 // Temps de la foule : pendant la panique générale, tout le monde accélère (même calcul partout)
 export const crowdT = (p, t) => (p.W && t > p.W.at ? t + (t - p.W.at) * CFG.PANIC_CROWD : t);
+// Fuite après un meurtre : la personne court (son temps accélère) dans le sens qui l'éloigne du drame.
+export const FLEE = { RUN: 3.4, DUR: 5, R: 24 };
+const fleeK = (p, t) => { let k = 0, run = false; for (const f of p.F) { const u = t - f.t0; if (u <= 0) continue; k += f.s * (FLEE.RUN - 1) * Math.min(u, FLEE.DUR); if (u < FLEE.DUR) run = f; } return [k, run]; };
 export function npcPos(p, t) {
+  if (!p.F) return npcPos0(p, t);
+  const [k, run] = fleeK(p, t), fix = p.kind !== 'loop' && p.kind !== 'jog' && p.kind !== 'tour' && p.kind !== 'quay';
+  if (fix) { // les passants immobiles partent en courant puis restent là où ils se sont réfugiés
+    const q = npcPos0(p, t); let ox = 0, oz = 0;
+    for (const f of p.F) { const u = t - f.t0; if (u > 0) { const d = 3.2 * Math.min(u, FLEE.DUR * 0.8); ox += f.ax * d; oz += f.az * d; } }
+    q.x += ox; q.z += oz; if (run) { q.moving = true; q.run = true; q.ges = null; q.yaw = Math.atan2(-run.az, run.ax); }
+    return q;
+  }
+  const q = npcPos0(p, t + k);
+  if (run) { q.moving = true; q.run = true; q.ges = null; if (run.s < 0) q.yaw += Math.PI; }
+  return q;
+}
+function npcPos0(p, t) {
   t = crowdT(p, t);
   if (p.win && (t < p.win[0] || t > p.win[1])) return { x: p.ix ?? p.x0, z: p.iz ?? p.z0, yaw: 0, moving: false, hidden: true };
   let q;

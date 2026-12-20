@@ -816,7 +816,7 @@ export class World {
     for (const k in I) if (I[k].instanceColor) I[k].instanceColor.needsUpdate = true;
   }
   playerSlot(aid, look) {
-    if (this.playerSlots.has(aid)) return this.playerSlots.get(aid);
+    if (this.playerSlots.has(aid)) { const i = this.playerSlots.get(aid); if (look && this.slots[i].look !== look) this.setLook(i, look); return i; }
     const i = this.freeSlots.shift(); if (i == null) return null;
     this.playerSlots.set(aid, i); this.setLook(i, look); return i;
   }
@@ -863,7 +863,7 @@ export class World {
       const hidden = dead.has(p.id) || !!pos.hidden;
       const H = this.hops.get(p.id), hop = H && now - H < 0.9 ? Math.abs(Math.sin((now - H) / 0.45 * Math.PI)) * 1.1 : 0;
       const dance = p.dance && !hidden ? Math.abs(Math.sin(t * 7 + i)) * 0.35 : 0, perf = p.perf ? Math.abs(Math.sin(t * 5)) * 0.25 : 0;
-      write(i, pos.x, pos.z, pos.yaw + (p.dance ? Math.sin(t * 3 + i) * 0.5 : 0), pos.moving && t > 0, p.kind === 'jog' ? 3.4 : p.sp || 1.6, hidden, hop + dance + perf, 0, 1, 0, pos.ges);
+      write(i, pos.x, pos.z, pos.yaw + (p.dance ? Math.sin(t * 3 + i) * 0.5 : 0), pos.moving && t > 0, pos.run ? 4.6 : p.kind === 'jog' ? 3.4 : p.sp || 1.6, hidden, hop + dance + perf + (pos.run ? Math.abs(Math.sin(t * 9 + i)) * 0.35 : 0), pos.run ? Math.sin(t * 13 + i) * 0.12 : 0, 1, 0, pos.ges);
       if (!hidden) this.charPos.push({ kind: 'npc', id: p.id, x: pos.x, z: pos.z, look: p.look });
     }
     const seen = new Set();
@@ -872,7 +872,7 @@ export class World {
       write(i, c.x, c.z, c.yaw, c.moving, c.running ? 3.6 : 1.7, c.hidden, c.y || 0, c.roll || 0, 1, 0, c.moving ? null : c.ges);
       if (!c.hidden && !c.self) this.charPos.push({ kind: 'aid', id: c.aid, x: c.x, z: c.z, look: c.look });
     }
-    for (const [aid, i] of this.playerSlots) if (!seen.has(aid)) write(i, 0, 0, 0, false, 0, true);
+    for (const [aid, i] of this.playerSlots) if (!seen.has(aid)) { write(i, 0, 0, 0, false, 0, true); if (typeof aid === 'string') { this.playerSlots.delete(aid); this.freeSlots.push(i); } }
     for (const k in I) I[k].instanceMatrix.needsUpdate = true;
     if (highlight) for (const h of highlight) this.mk.setMatrixAt(mkc++, m2.compose(new THREE.Vector3(h.x, 6.2 + Math.sin(t * 6) * 0.4, h.z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)));
     this.mk.count = mkc; this.mk.instanceMatrix.needsUpdate = true; this.sus.count = susc; this.sus.instanceMatrix.needsUpdate = true;
@@ -917,6 +917,23 @@ export class World {
       dbox(5.2, 1.1, 0.6, '#FFFFFF', g, c.x, 0.75, c.z).rotation.y = 0; dbox(0.6, 1.1, 5.2, '#E63946', g, c.x, 0.75, c.z);
       if (showCones) { const r = new THREE.Mesh(new THREE.RingGeometry(CFG.CHECKPOINT_RADIUS + 1, CFG.CHECKPOINT_RADIUS + 2, 32), basic('#3A86FF', { transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(c.x, 0.55, c.z); g.add(r); }
     }
+  }
+  // objets de la partie : caméras de police, caisses de bombes, pièges (vus par la police seulement)
+  setProps({ cams = [], crates = [], traps = [], camR = 12 }, police) {
+    const key = JSON.stringify([cams, crates, traps, police]); if (key === this.propKey) return; this.propKey = key;
+    const g = this.toolsGroup; while (g.children.length) g.remove(g.children[0]);
+    for (const c of cams) {
+      dmesh(new THREE.CylinderGeometry(0.12, 0.12, 4, 6), null, '#2D2A4A', g, c[1], 2.2, c[2]);
+      dbox(0.9, 0.5, 0.5, '#F4F1E8', g, c[1], 4.3, c[2]); dbox(0.2, 0.2, 0.3, '#FF5A5F', g, c[1] + 0.5, 4.3, c[2]);
+      if (police) { const r = new THREE.Mesh(new THREE.RingGeometry(camR - 0.5, camR, 48), basic('#3DDC97', { transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(c[1], 0.5, c[2]); g.add(r); }
+    }
+    for (const c of crates) { dbox(1.1, 0.9, 1.1, '#C8553D', g, c[1], 0.75, c[2]); dbox(1.15, 0.2, 1.15, '#FFD23F', g, c[1], 0.95, c[2]); }
+    for (const t of traps) { const r = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.5, 6), basic('#3A86FF', { transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(t[0], 0.5, t[1]); g.add(r); }
+  }
+  // nuage de fumigène : beaucoup de boules grises qui gonflent
+  smokeCloud(x, z, r, dt) {
+    const n = Math.min(6, Math.ceil(dt * 55));
+    for (let k = 0; k < n; k++) { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * r; this.part(new THREE.IcosahedronGeometry(1.1, 0), pick(['#C9C5D3', '#A9A4B5', '#E4E1EA']), x + Math.cos(a) * d, 0.6 + Math.random() * 1.5, z + Math.sin(a) * d, [rr(-0.3, 0.3), 0.6 + Math.random() * 0.6, rr(-0.3, 0.3)], 1.6, { grav: -0.2, grow: 1.4, spin: 0.6 }); }
   }
   addRing(x, z, r, color, ttl, fill = 0.16) {
     const g = new THREE.Group(); g.position.set(x, 0.6, z); G.add(g);

@@ -214,3 +214,5 @@ kbd{display:inline-block;min-width:30px;text-align:center;font:900 14px Nunito,s
 #hud.tv-on .rank2{top:300px}
 .g-t.redl{background:#FF3B3B;animation:blink .5s steps(2) infinite}
 .help-btn2{bottom:12px}.prompt2{bottom:44px}.tools2{bottom:40px}.feed2{bottom:96px}
+
+.tag.blue{background:#3A86FF;color:#fff}.goal .g-t.blue{background:#3A86FF;color:#fff}

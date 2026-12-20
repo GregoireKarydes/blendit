@@ -4,7 +4,7 @@ let now = 1e12; const realNow = Date.now; Date.now = () => now;
 const { Room } = await import('../server/room.js');
 const hunterLevel = process.argv[2] || 'moyen';
 const LOG = []; let END = null; const NEWS = [];
-const fake = { id: 1, name: 'Greg', room: null, send: (m) => { if (m.type === 'end') END = m; if (m.type === 'news') NEWS.push(m.text); if (m.type === 'ev' && ['arrest', 'bavure', 'denounce'].includes(m.kind)) LOG.push(`${(room.game?.t || 0).toFixed(0)}s ${m.text}`); } };
+const fake = { id: 1, name: 'Greg', room: null, send: (m) => { if (m.type === 'end') END = m; if (m.type === 'news') NEWS.push(m.text); if (m.type === 'ev' && ['arrest', 'bavure', 'denounce', 'pkill', 'camAlert'].includes(m.kind)) LOG.push(`${(room.game?.t || 0).toFixed(0)}s ${m.text}`); } };
 const room = new Room('TEST', false, () => {});
 room.join(fake); room.prefs.set(1, 'voyou');
 room.addBot(hunterLevel); for (const l of ['fort', 'moyen', 'facile', 'moyen', 'fort']) room.addBot(l);
