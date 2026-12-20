@@ -160,3 +160,30 @@ kbd{display:inline-block;min-width:30px;text-align:center;font:900 14px Nunito,s
 .rbub{position:absolute;bottom:-40px;background:var(--yellow);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:4px 12px;font:400 20px "Lilita One",system-ui,sans-serif;box-shadow:3px 3px 0 var(--ink);animation:rise 2.6s ease-out forwards}
 @keyframes rise{to{bottom:70%;opacity:0;transform:rotate(-8deg) scale(1.2)}}
 .style-row{align-items:center}.xp{min-width:150px}.xpbar{height:8px;border-radius:4px;background:#2E2A52;overflow:hidden;margin:3px 0}.xpbar i{display:block;height:100%;background:var(--yellow)}
+/* --- HUD épuré : une info par endroit --- */
+.pill{position:absolute;background:rgba(36,27,58,.88);border:3px solid var(--ink);border-radius:30px;padding:6px 16px;box-shadow:3px 3px 0 rgba(0,0,0,.35);font-size:16px;white-space:nowrap;pointer-events:auto}
+.tl2{left:12px;top:12px}.pill .num{font:400 24px/1 "Lilita One",system-ui,sans-serif;color:var(--yellow);margin-left:8px}.pill .sep{color:var(--mut);margin:0 4px}
+.pill .stars b{color:var(--red)}.pill .stars i{color:#4a4472;font-style:normal}.cuffs b{color:var(--green)}.cuffs i{color:#4a4472;font-style:normal}.cuffs{margin-right:4px;letter-spacing:2px}
+.tc2{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;pointer-events:none}
+.clock{font:400 34px/1 "Lilita One",system-ui,sans-serif;color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;text-shadow:3px 3px 0 var(--ink)}.clock.red{color:var(--red)}
+.boss{margin-top:6px;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:12px;padding:4px 12px;font-weight:900;animation:blink 1s steps(2) infinite}
+.goal{position:absolute;left:12px;top:64px;display:flex;gap:10px;align-items:center;background:rgba(36,27,58,.82);border:2px solid var(--ink);border-radius:12px;padding:5px 12px;font-size:14px;max-width:min(560px,70vw)}
+.goal .g-t{background:var(--red);color:#fff;border-radius:6px;padding:1px 8px;font:400 15px "Lilita One",system-ui,sans-serif;letter-spacing:.05em}.goal.hunt .g-t{background:var(--yellow);color:var(--ink)}
+.race2{background:var(--yellow);color:var(--ink);border-radius:6px;padding:1px 6px;font-weight:900;font-size:12px;animation:blink 1s steps(2) infinite}
+.prompt2{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.chip2{background:rgba(36,27,58,.88);border:2px solid var(--cream);border-radius:20px;padding:2px 10px 2px 3px;font-size:13px;display:flex;align-items:center;gap:6px}.chip2.off{opacity:.45}.chip2 kbd{min-width:24px;padding:0 5px;font-size:12px;border-bottom-width:2px}
+.feed2{position:absolute;left:12px;bottom:48px;display:flex;flex-direction:column;gap:4px;max-width:340px;pointer-events:none}
+.fi2{background:rgba(36,27,58,.8);border-radius:10px;padding:4px 10px;font-size:13px;animation:fade 4.5s forwards}.fi2.alert{border-left:4px solid var(--red)}.fi2.clue{border-left:4px solid var(--yellow)}
+@keyframes fade{0%{opacity:0;transform:translateX(-10px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+.tools2{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:94vw}
+.tools2 .btn{min-height:38px;padding:4px 12px;font-size:14px}
+.tools2 .tip{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:6px;background:var(--yellow);color:var(--ink);font-weight:900;font-size:13px;border-radius:8px;padding:2px 10px;white-space:nowrap}.tools2 .tip:empty{display:none}
+.help-btn2{position:absolute;right:12px;bottom:40px;pointer-events:auto;font:900 12px Nunito,system-ui,sans-serif;background:rgba(36,27,58,.85);color:var(--cream);border:2px solid #6a6496;border-radius:14px;padding:2px 10px;cursor:pointer}
+.help-cols{display:grid;grid-template-columns:1fr 1fr;gap:18px}.help-s{font-size:12px;font-weight:900;letter-spacing:.08em;color:var(--yellow);margin:10px 0 4px}
+.help-card{width:min(900px,94vw)}
+@media (max-width:760px){.help-cols{grid-template-columns:1fr}.goal{top:58px}.feed2{display:none}}
+.hide-meter{top:110px}
+.help-btn2{bottom:66px}
+.help-card .hk{padding:3px 0;font-size:14px}.help-card{max-height:88vh}
+.tools2{bottom:68px}.feed2{bottom:116px}
+.banner{font-size:22px;padding:10px 20px;top:26%}

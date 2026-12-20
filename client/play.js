@@ -74,7 +74,7 @@ export class Play {
     }
     if (m.type === 'contract') {
       this.contract = m.contract;
-      if (m.contract) { this.flash(m.contract.rivals ? 'Course ! Un autre Voyou vise la même cible' : 'Nouveau contrat : suis la flèche « CIBLE »', 'info'); A.play('event'); }
+      if (m.contract) { if (m.contract.rivals || m.contract.bonus) this.flash(m.contract.rivals ? 'COURSE ! Un autre Voyou vise la même cible' : 'Nouveau contrat · bonus ×' + m.contract.bonus, 'info'); else this.addFeed('Nouveau contrat : suis le panneau CIBLE'); A.play('event'); }
       return;
     }
     if (m.type === 'role') {
@@ -125,7 +125,7 @@ export class Play {
       case 'kidnap': A.play('door', this.snap?.cars[m.carId]?.[1], this.snap?.cars[m.carId]?.[2]); this.dead.add(m.npc); this.lidOpen.set(m.carId, this.t + 1.2); break;
       case 'alarm': A.play('alarm', m.x, m.z, 1.2); w.alarm(m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: 'DRIIIING !', until: this.t + 2.2, t0: this.t, bg: '#FF5A5F', big: true, comic: true }); break;
       case 'cooldown': this.flash(`${CD_LABEL[m.a] || 'Action'} : encore ${Math.ceil(m.left)} s`, 'info'); break;
-      case 'cityEvent': A.play('event'); this.flash(m.label + ' !', 'info'); this.addFeed('En ville : ' + m.label, 'clue'); break;
+      case 'cityEvent': A.play('event'); this.addFeed('En ville : ' + m.label, 'clue'); break;
       case 'rescue': this.dead.delete(m.npc); break;
       case 'witness': for (const id of m.ids) this.wit.push({ id, until: this.t + 3 }); w.hop(m.ids); A.play('gasp'); break;
       case 'alert': {
@@ -156,8 +156,8 @@ export class Play {
     this.world.startTV(tv.x, tv.z, tv.kind, scr);
     clearTimeout(this.tvTimer); this.tvTimer = setTimeout(() => { el.hidden = true; this.hud.classList.remove('tv-on'); this.world.stopTV(); }, 9000);
   }
-  addFeed(text, kind) { this.feedItems.push({ text, kind, t: performance.now() }); if (this.feedItems.length > 5) this.feedItems.shift(); this.feedDirty = true; }
-  flash(text, kind) { this.banner = { text, kind, until: performance.now() + 3200 }; }
+  addFeed(text, kind) { if (this.banner && this.banner.text === text && this.banner.until > performance.now()) return; this.feedItems.push({ text, kind, t: performance.now() }); if (this.feedItems.length > 6) this.feedItems.shift(); }
+  flash(text, kind) { this.banner = { text, kind, until: performance.now() + 2400 }; }
 
   // ---------- entrées ----------
   bind() {
@@ -183,7 +183,7 @@ export class Play {
     removeEventListener('keydown', this.onKey); removeEventListener('keyup', this.onKey); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp);
     const C = this.world.renderer.domElement; C.removeEventListener('pointerdown', this.onDown); C.removeEventListener('wheel', this.onWheel);
   }
-  toggleHelp(v) { const el = document.getElementById('h-helpov'); if (el) el.hidden = v === undefined ? !el.hidden : !v; }
+  toggleHelp(v) { const el = document.getElementById('h-helpov'); if (!el) return; el.hidden = v === undefined ? !el.hidden : !v; if (!el.hidden) { el.innerHTML = this.helpHtml(); el.__h = el.innerHTML; } }
   helpHtml() {
     const row = (k, t) => `<div class="hk"><span class="keys">${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`;
     const voyou = [row('Z Q S D', 'Marcher (ou les flèches)'), row('Maj', 'Courir : rapide mais suspect'), row('E F R C', 'Actions affichées en bas de l’écran (couteau, pousser, kidnapper, voler, bombe, incendie, se cacher, sortir)'),
@@ -193,7 +193,11 @@ export class Play {
       ? ['Ta cible a un panneau rouge « CIBLE » au-dessus de la tête.', 'Tuer un passant qui n’est pas ta cible : 0 point, mais ça fait diversion.', 'Un autre Voyou vise peut-être la même cible… et il peut te tuer aussi.', 'Le plus sage est balancé au Chasseur toutes les 90 s : marque des points !', 'Maison vide = cachette. Plus tu restes, plus le proprio risque de rentrer.']
       : this.role === 'chasseur' ? ['Les cercles rouges sont les alertes des témoins.', 'Les indices réduisent les victimes possibles (marquées en jaune).', 'Le Boss te donne une zone et un signe distinctif toutes les 90 s.', 'Arrêter un innocent bloque tes outils 20 s.']
       : ['Tu es indic : clique « Signaler une zone » pour aider le Chasseur… ou l’envoyer sur une fausse piste.'];
-    return `<div class="help-card pan"><div class="help-t">AIDE · ${this.role === 'voyou' ? 'VOYOU' : this.role === 'chasseur' ? 'CHASSEUR' : 'INDIC'}</div>${(this.role === 'voyou' ? voyou : chasseur).join('')}<div class="help-tips">${tips.map((x) => `<div>• ${esc(x)}</div>`).join('')}</div><div class="mut small">Appuie sur Tab ou clique pour fermer</div></div>`;
+    const S = this.snap, c = this.contract;
+    const rank = S ? `<div class="help-s">CLASSEMENT</div>${S.scores.map((x, i) => `<div class="rk ${x[2] ? 'out' : ''}"><span>${i + 1}. ${esc(x[0])}${x[2] ? ' <i>(hors jeu)</i>' : ''}${S.bounty === x[0] ? ' <span class="tag red">PRIME</span>' : ''}</span><b>${x[1]}</b></div>`).join('')}` : '';
+    const contract = this.role === 'voyou' && c ? `<div class="help-s">TON CONTRAT</div><div>Cible : ${c.traits.map(esc).join(', ')} · ${esc(c.district)}</div><div>Méthode demandée : <b>${esc(c.methodLabel)} ×${c.mult}</b>${c.bonus ? ` · bonus ×${c.bonus}` : ''}${c.rivals ? ' · <b class="y">un autre Voyou la vise aussi</b>' : ''}</div><div class="mut small">${Object.values(CFG.METHODS).map((x) => x.label + ' ' + x.pts).join(' · ')} · un passant qui n’est pas ta cible : 0</div>` : '';
+    const clues = this.role === 'chasseur' && this.clues.size ? `<div class="help-s">ENQUÊTE</div>${[...this.clues.values()].map((l, i) => `<div>Victime ${i + 1} : ${l.map((it) => esc(it.text)).join(' · ')}</div>`).join('')}` : '';
+    return `<div class="help-card pan"><div class="help-t">${this.role === 'voyou' ? 'VOYOU' : this.role === 'chasseur' ? 'CHASSEUR' : 'PIGEON INDIC'} · ${esc(ACT_NAMES[actAt(Math.max(0, this.t), this.duration)])}</div><div class="help-cols"><div>${contract}${clues}${rank}</div><div><div class="help-s">COMMANDES</div>${(this.role === 'voyou' ? voyou : chasseur).join('')}</div></div><div class="help-tips">${tips.map((x) => `<div>• ${esc(x)}</div>`).join('')}</div><div class="mut small">Tab ou clic pour fermer</div></div>`;
   }
   keyDown(k) {
     if (k === 'Tab' || k === 'F1') { this.toggleHelp(); return; }
@@ -409,25 +413,22 @@ export class Play {
   }
 
   // ---------- HUD ----------
+  // Principe : une info = un endroit, et seulement quand elle sert. Le détail est dans l'écran Tab.
   buildHud() {
     const h = this.hud, R = this.role;
-    const badge = R === 'voyou' ? '<span class="tag red">VOYOU</span>' : R === 'chasseur' ? '<span class="tag green">CHASSEUR</span>' : '<span class="tag yellow">INDIC</span>';
     h.innerHTML = `
-      <div class="pan tl" id="h-me">${badge} <b id="h-title"></b><div id="h-main"></div></div>
-      ${R === 'voyou' ? '<div class="pan contract" id="h-contract"></div>' : ''}
-      ${R === 'chasseur' ? '<div class="pan clues" id="h-clues"></div>' : ''}
-      <div class="pan tc" id="h-timer"></div>
-      <div class="pan tr" id="h-rank"></div>
-      <div class="feed" id="h-feed"></div>
-      ${R === 'voyou' ? '<div class="prompt" id="h-prompt"></div>' : ''}
-      ${R !== 'voyou' ? '<div class="pan tools" id="h-tools"></div><div class="pan sel" id="h-sel" hidden></div>' : ''}
+      <div class="pill tl2" id="h-me"></div>
+      <div class="tc2" id="h-timer"></div>
+      ${R === 'voyou' ? '<div class="goal" id="h-goal"></div><div class="prompt2" id="h-prompt"></div><div class="pan hide-meter" id="h-hide" hidden></div>' : ''}
+      ${R === 'chasseur' ? '<div class="goal hunt" id="h-clues"></div>' : ''}
+      ${R !== 'voyou' ? '<div class="tools2" id="h-tools"></div><div class="pan sel" id="h-sel" hidden></div>' : ''}
+      <div class="feed2" id="h-feed"></div>
       <div class="banner" id="h-banner" hidden></div>
       <div class="tv" id="h-tv" hidden><div class="tv-top"><b>BLENDIT TV</b><span class="tv-live">● EN DIRECT</span></div><div class="tv-screen"></div><div class="tv-flash">FLASH INFO</div><div class="tv-cap"><span></span></div></div>
       <div class="ticker" id="h-news"><span class="tk-lbl">LA GAZETTE</span><div class="tk-txt"><span id="h-news-txt">${esc(ambianceText(this.city))}</span></div></div>
-      ${R === 'voyou' ? '<div class="pan hide-meter" id="h-hide" hidden></div>' : ''}
       <div class="count" id="h-count" hidden></div>
-      <button class="help-btn" id="h-helpbtn">? Aide <span>Tab</span></button>
-      <div class="help-ov" id="h-helpov" hidden>${this.helpHtml()}</div>`;
+      <button class="help-btn2" id="h-helpbtn" title="Infos et commandes">Tab · infos</button>
+      <div class="help-ov" id="h-helpov" hidden></div>`;
     document.getElementById('h-helpbtn').onclick = () => this.toggleHelp();
     document.getElementById('h-helpov').onclick = () => this.toggleHelp(false);
     this.renderTools(); this.feedDirty = true;
@@ -435,19 +436,18 @@ export class Play {
   renderTools() {
     const el = document.getElementById('h-tools'); if (!el) return;
     if (this.role === 'indic') {
-      el.innerHTML = `<span class="lbl2 yellow">TU ES UN PIGEON INDIC</span><button class="btn ${this.tool !== 'ping' ? 'on' : ''}" id="t-poop">Fiente : clique sur quelqu’un</button><button class="btn ${this.tool === 'ping' ? 'on' : ''}" id="t-ping">Signaler une zone</button><span id="t-pingin" class="mut"></span>`;
+      el.innerHTML = `<button class="btn ${this.tool !== 'ping' ? 'on' : ''}" id="t-poop">Fiente</button><button class="btn ${this.tool === 'ping' ? 'on' : ''}" id="t-ping">Signaler une zone</button><div class="tip" id="t-pingin"></div>`;
       document.getElementById('t-ping').onclick = () => { this.tool = this.tool === 'ping' ? 'poop' : 'ping'; this.renderTools(); };
       document.getElementById('t-poop').onclick = () => { this.tool = 'poop'; this.renderTools(); };
       return;
     }
     const S = this.snap, cams = S?.cams.length || 0, cps = S?.cps.length || 0;
-    el.innerHTML = `<span class="lbl2 green">GESTION DE LA VILLE</span>
-      <button class="btn ${this.tool === 'select' ? 'on' : ''}" data-t="select">Sélection</button>
+    el.innerHTML = `<button class="btn ${this.tool === 'select' ? 'on' : ''}" data-t="select">Sélection</button>
       <button class="btn ${this.tool === 'camera' ? 'on' : ''}" data-t="camera">Caméra ${cams}/${CFG.CAMERAS}</button>
       <button class="btn ${this.tool === 'checkpoint' ? 'on' : ''}" data-t="checkpoint">Contrôle ${cps}/${CFG.CHECKPOINTS}</button>
       <button class="btn ${this.tool === 'ask' ? 'on' : ''}" data-t="ask">Interroger</button>
       <button class="btn ${this.tool === 'bino' ? 'on' : ''}" data-t="bino">Jumelles</button>
-      <span class="mut" id="t-info"></span>`;
+      <div class="tip" id="t-info"></div>`;
     el.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { this.tool = b.dataset.t; this.renderTools(); }));
     this.toolCount = cams + ',' + cps;
   }
@@ -465,49 +465,44 @@ export class Play {
   updateHud(t) {
     const S = this.snap, $ = (id) => document.getElementById(id), set = (id, html) => { const e = $(id); if (e && e.__h !== html) { e.innerHTML = html; e.__h = html; } };
     const cnt = $('h-count');
-    if (t < 0) { cnt.hidden = false; set('h-count', `<div class="big">${Math.ceil(-t)}</div><div class="amb">${esc(ambianceText(this.city))}</div><div>${this.role === 'voyou' ? 'Fonds-toi dans la foule et remplis ton contrat' : 'Trouve les Voyous cachés dans la foule'}</div>`); }
+    if (t < 0) { cnt.hidden = false; set('h-count', `<div class="big">${Math.ceil(-t)}</div><div class="amb">${esc(ambianceText(this.city))}</div><div>${this.role === 'voyou' ? 'Va vers le panneau rouge CIBLE, sans courir' : 'Trouve les Voyous cachés dans la foule'}</div>`); }
     else cnt.hidden = true;
     if (!S) return;
+    const free = S.scores.filter((s) => !s[2]);
+    // en haut au centre : le temps, et l'alerte du Boss seulement si elle te concerne
+    const lowest = free.length >= 2 && (S.me?.score ?? 1e9) <= Math.min(...free.map((s) => s[1]));
+    const bossSoon = this.role === 'voyou' && S.denounceIn != null && S.denounceIn < 20 && lowest;
+    set('h-timer', `<div class="clock ${S.left < 60 ? 'red' : ''}">${fmt(S.left)}</div>${bossSoon ? `<div class="boss">Le Boss te balance dans ${Math.ceil(S.denounceIn)} s : marque des points !</div>` : ''}`);
     if (this.role === 'voyou') {
-      const me = S.me || { score: 0, heat: 0 };
-      set('h-title', 'Toi');
-      set('h-main', `<div class="score"><span class="num">${me.score}</span> pts</div><div class="mut">Chaleur <span class="stars">${'<b>★</b>'.repeat(me.heat)}${'<i>★</i>'.repeat(CFG.HEAT_MAX - me.heat)}</span></div>`);
+      const me = S.me || { score: 0, heat: 0 }, rank = S.scores.findIndex((s) => s[1] <= me.score) + 1 || S.scores.length;
+      set('h-me', `<span class="stars" title="Chaleur">${'<b>★</b>'.repeat(me.heat)}${'<i>★</i>'.repeat(CFG.HEAT_MAX - me.heat)}</span><b class="num">${me.score}</b> pts <span class="sep">·</span> <b>${rank}<sup>e</sup></b>/${S.scores.length}${S.bounty && me.score >= Math.max(...free.map((s) => s[1])) ? ' <span class="tag red">PRIME</span>' : ''}`);
       const c = this.contract;
-      set('h-contract', c ? `<div class="row2"><b>CONTRAT</b><b>${fmt(c.until - t)}</b></div><div class="ttl">Repère le panneau rouge « CIBLE »</div>${c.rivals ? '<div class="race">COURSE : un autre Voyou la vise aussi !</div>' : ''}<div class="small">${c.traits.map(esc).join(', ')}</div><div class="small">Méthode demandée : <b>${esc(c.methodLabel)} ×${c.mult}</b></div><div class="small mut2">${Object.values(CFG.METHODS).map((x) => x.label.replace('Kidnapping + ', '') + ' ' + x.pts).join(' · ')}</div><div class="small mut2">Un passant qui n’est pas ta cible : 0 point</div>`
-        : '<div class="row2"><b>CONTRAT</b></div><div class="small">Le Boss prépare ton prochain contrat…</div>');
+      if (this.mode === 'car' && this.hint) set('h-goal', `<span class="g-t">AU VOLANT</span><span>${esc(this.hint)}</span>`); else
+      set('h-goal', c ? `<span class="g-t">CIBLE</span>${c.rivals ? '<span class="race2">COURSE</span>' : ''}<span>${esc(c.methodLabel.replace('Kidnapping + ', ''))} ×${c.mult * (c.bonus || 1)}</span><span class="mut">${fmt(c.until - t)}</span>` : '<span class="mut">Le Boss prépare ton prochain contrat…</span>');
       const a = this.actions || [];
-      set('h-prompt', (a.length ? a.map((x, i) => `<div class="act ${i ? 'sec' : ''} ${x.off ? 'off' : ''}"><span class="key">${x.key || KEYS[i]}</span><div><b>${esc(x.label)}</b>${x.sub ? `<div class="small">${esc(x.sub)}</div>` : ''}</div></div>`).join('') : '') + (this.hint ? `<div class="hint">${esc(this.hint)}</div>` : ''));
+      set('h-prompt', a.length ? `<div class="act ${a[0].off ? 'off' : ''}"><span class="key">${a[0].key || KEYS[0]}</span><div><b>${esc(a[0].label)}</b>${a[0].sub ? `<div class="small">${esc(a[0].sub)}</div>` : ''}</div></div>${a.length > 1 ? `<div class="chips">${a.slice(1).map((x, i) => `<span class="chip2 ${x.off ? 'off' : ''}"><kbd>${x.key || KEYS[i + 1]}</kbd>${esc(x.label)}</span>`).join('')}</div>` : ''}` : '');
       const hm = $('h-hide');
-      if (hm) { const H = this.hidden; hm.hidden = !H; if (H) { const r = Math.min(100, (H.risk || 0) * 8); set('h-hide', `<div class="lbl2 green">CACHÉ DANS UNE MAISON</div><div class="small">Caché depuis ${Math.floor(H.for || 0)} s · la chaleur retombe vite</div><div class="riskbar"><i style="width:${r}%"></i></div><div class="small">Risque que le propriétaire rentre : <b>${(H.risk || 0).toFixed(1)} %/s</b> · stop ou encore ?</div>`); } }
+      if (hm) { const H = this.hidden; hm.hidden = !H; if (H) { const r = Math.min(100, (H.risk || 0) * 8); set('h-hide', `<div class="lbl2 green">CACHÉ · ${Math.floor(H.for || 0)} s</div><div class="riskbar"><i style="width:${r}%"></i></div><div class="small">Le proprio peut rentrer… stop ou encore ?</div>`); } }
     } else if (this.role === 'chasseur') {
       const H = S.hunter || {};
-      set('h-title', '');
-      const free = S.scores.filter((s) => !s[2]).length, total = S.scores.length;
-      set('h-main', `<div class="row3"><span class="mut">Voyous libres</span><b class="num">${free} / ${total}</b><span class="mut">Arrestations</span><b class="num">${H.arrests}</b><span class="mut small">${H.arrests < CFG.ARRESTS_MAX ? '+1 dans ' + fmt(H.regenIn) : ''}</span></div>${H.lockIn > 0 ? `<div class="lock">Bavure : outils bloqués ${Math.ceil(H.lockIn)} s</div>` : ''}`);
-      const items = [...this.clues.entries()].map(([cid, list], i) => {
-        const n = this.world.charPos.filter((c) => c.kind === 'npc' && list.every((it) => it.k === 'district' ? npcDistrictKey(this.city, this.city.people[c.id]) === it.key : traitKey(c.look, it.k) === it.key)).length;
-        return `<div class="clue"><b>Victime n°${i + 1}</b> · ${list.map((it) => esc(it.text)).join(' · ')}<div class="small"><b class="y">${n}</b> passant${n > 1 ? 's' : ''} correspond${n > 1 ? 'ent' : ''} (marqués en jaune)</div></div>`;
-      }).join('');
-      set('h-clues', `<div class="lbl2 yellow">ENQUÊTE</div>${items || '<div class="small mut">Un indice sur une victime arrive toutes les 30 s.</div>'}`);
+      set('h-me', `<span class="cuffs">${'<b>●</b>'.repeat(H.arrests)}${'<i>●</i>'.repeat(Math.max(0, CFG.ARRESTS_MAX - H.arrests))}</span> arrestations <span class="sep">·</span> <b>${free.length}</b> Voyou${free.length > 1 ? 's' : ''} libre${free.length > 1 ? 's' : ''}${H.lockIn > 0 ? ` <span class="tag red">BAVURE ${Math.ceil(H.lockIn)} s</span>` : ''}`);
+      // un seul indice affiché : la dernière victime en danger
+      const list = [...this.clues.values()].pop();
+      const n = list ? this.world.charPos.filter((c) => c.kind === 'npc' && list.every((it) => it.k === 'district' ? npcDistrictKey(this.city, this.city.people[c.id]) === it.key : traitKey(c.look, it.k) === it.key)).length : 0;
+      set('h-clues', list ? `<span class="g-t y">VICTIME</span><span>${list.map((it) => esc(it.text)).join(' · ')}</span><span class="mut">${n} suspect${n > 1 ? 's' : ''} en jaune</span>` : '<span class="mut">Le premier indice arrive bientôt</span>');
       if (this.toolCount !== S.cams.length + ',' + S.cps.length) this.renderTools();
-      const info = $('t-info'); if (info) info.textContent = this.tool === 'camera' ? 'Clique sur la carte pour poser une caméra' : this.tool === 'checkpoint' ? 'Clique sur une rue pour poser un contrôle' : this.tool === 'ask' ? 'Clique sur un passant près d’un crime : il a peut-être vu le coupable' : this.tool === 'bino' ? `Clique sur une zone : ceux qui pressent le pas seront surlignés ${CFG.BINO_TIME} s` : 'Clique sur un personnage pour le sélectionner';
+      set('t-info', this.tool === 'camera' ? 'Clique sur la carte pour poser une caméra' : this.tool === 'checkpoint' ? 'Clique sur une rue pour poser un contrôle' : this.tool === 'ask' ? 'Clique sur un passant près d’un crime' : this.tool === 'bino' ? 'Clique sur une zone à observer' : '');
     } else {
-      set('h-title', '');
-      const pi = $('t-pingin'); if (pi) pi.textContent = (S.poopIn > 0 ? `Fiente dans ${Math.ceil(S.poopIn)} s` : 'Fiente prête') + ' · ' + (S.pingIn > 0 ? `signalement dans ${Math.ceil(S.pingIn)} s` : 'signalement prêt');
-      set('h-main', this.respawnAt ? `<div class="small">Éliminé par un rival. Retour en jeu dans <b>${Math.max(0, Math.ceil(this.respawnAt - t))} s</b>.</div>` : '<div class="small">Tu es un pigeon. Aide le Chasseur… ou mens-lui.</div>');
+      set('h-me', this.respawnAt ? `Pigeon · retour en jeu dans <b>${Math.max(0, Math.ceil(this.respawnAt - t))} s</b>` : 'Pigeon indic · aide le Chasseur… ou mens-lui');
+      set('t-pingin', S.poopIn > 0 ? `Fiente dans ${Math.ceil(S.poopIn)} s` : 'Clique sur quelqu’un pour lâcher une fiente');
     }
-    set('h-timer', `<div class="act-name">${ACT_NAMES[actAt(Math.max(0, t), this.duration)]}</div><div class="mut small">${this.practice ? 'Entraînement · fin dans' : 'Fin de partie dans'} ${fmt(S.left)}</div>` + (S.denounceIn != null ? `<div class="mut small">Le Boss dénonce le plus sage dans</div><div class="num big2">${fmt(S.denounceIn)}</div>` : `<div class="num big2">${fmt(S.left)}</div>`) + this.rankMsg(S));
-    set('h-rank', `<div class="lbl2">CLASSEMENT</div>` + S.scores.map((s, i) => `<div class="rk ${s[2] ? 'out' : ''}"><span>${i + 1}. ${esc(s[0])}${s[2] ? ' <i>(hors jeu)</i>' : ''}${S.bounty === s[0] ? ' <span class="tag red">PRIME</span>' : ''}</span><b>${s[1]}</b></div>`).join(''));
-    if (this.newsDirty) { this.newsDirty = false; const n = this.news[this.news.length - 1]; const el = $('h-news-txt'); if (el && n) { el.textContent = n.text; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } }
-    if (this.feedDirty) { this.feedDirty = false; set('h-feed', this.feedItems.map((f) => `<div class="pan fi ${f.kind || ''}">${esc(f.text)}</div>`).join('')); }
+    if (this.newsDirty) { this.newsDirty = false; const nw = this.news[this.news.length - 1]; const el = $('h-news-txt'); if (el && nw) { el.textContent = nw.text; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } }
+    // fil d'événements : les 2 derniers, qui s'effacent seuls
+    const nowMs = performance.now(), fresh = this.feedItems.filter((f) => nowMs - f.t < 4500).slice(-2);
+    set('h-feed', fresh.map((f) => `<div class="fi2 ${f.kind || ''}">${esc(f.text)}</div>`).join(''));
     const b = $('h-banner');
     if (this.banner && this.banner.until > performance.now()) { b.hidden = false; b.className = 'banner ' + this.banner.kind; if (b.__t !== this.banner.text) { b.textContent = this.banner.text; b.__t = this.banner.text; } } else b.hidden = true;
-  }
-  rankMsg(S) {
-    if (this.role !== 'voyou' || S.denounceIn == null) return '';
-    const free = S.scores.filter((s) => !s[2]); if (free.length < 2) return '';
-    const mine = S.me?.score ?? 0; const lowest = Math.min(...free.map((s) => s[1]));
-    return mine <= lowest ? '<div class="warn">Tu es le plus sage : le Boss va te balancer !</div>' : '';
+    const ov = $('h-helpov'); if (ov && !ov.hidden && nowMs - (this.helpT || 0) > 500) { this.helpT = nowMs; set('h-helpov', this.helpHtml()); }
   }
   destroy() { clearTimeout(this.tvTimer); this.world.stopTV(); this.world.setArrow(null); this.hud.classList.remove('tv-on'); A.setEngine(false); A.stopAmbiance(); A.setListener(null); this.ended = true; cancelAnimationFrame(this.raf); this.unbind(); this.hud.innerHTML = ''; this.world.setLabels([]); }
 }
