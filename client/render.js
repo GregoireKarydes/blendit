@@ -127,7 +127,7 @@ function partsFor(l) {
   if (l.hat === 'fedora') k.push('brim', 'brimK', 'crown', 'crownK', 'band'); if (l.hat === 'cap') k.push('capDome', 'visor'); if (l.hat === 'beanie') k.push('beanie', 'pom');
   if (l.hat === 'tophat') k.push('brim', 'brimK', 'tall', 'tallK'); if (l.hat === 'crown') k.push('crownC', 'jewel');
   if (l.face === 'stache') k.push('stache'); if (l.face === 'monocle') k.push('mono');
-  if (l.acc === 1) k.push('canopy', 'canopyK', 'handle'); if (l.acc === 2) k.push('bag'); if (l.acc === 3) k.push('pack'); if (l.acc === 4) k.push('shop');
+  if (l.acc === 2) k.push('bag'); if (l.acc === 3) k.push('pack'); if (l.acc === 4) k.push('shop');
   return k;
 }
 
@@ -1080,18 +1080,22 @@ export class World {
   // photo de l'écran (pour la une de la Gazette)
   capture() { try { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/jpeg', 0.85); } catch { return null; } }
   // flèche au sol qui pointe vers la cible
+  // cercle autour des pieds du joueur, avec une encoche qui pointe vers la cible
   setArrow(a, t) {
     if (!this.arrow) {
-      const sh = new THREE.Shape(); sh.moveTo(0, 0.7); sh.lineTo(1.6, 0); sh.lineTo(0, -0.7); sh.lineTo(0, -0.3); sh.lineTo(-1.4, -0.3); sh.lineTo(-1.4, 0.3); sh.lineTo(0, 0.3); sh.closePath();
-      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.35, bevelEnabled: false }).rotateX(-Math.PI / 2);
-      this.arrow = new THREE.Mesh(geo, basic('#FFD23F', { fog: false })); const ink = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.25, bevelEnabled: false }).rotateX(-Math.PI / 2).scale(1.18, 1, 1.25), INK); ink.position.y = -0.05; this.arrow.add(ink);
-      this.arrow.scale.setScalar(1.8);
-      // toujours visible, même derrière un immeuble
-      this.arrow.material.depthTest = false; this.arrow.renderOrder = 11; ink.material = INK.clone(); ink.material.depthTest = false; ink.renderOrder = 10;
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.45, 1.75, 40).rotateX(-Math.PI / 2), basic('#FFD600', { transparent: true, opacity: 0.9, depthWrite: false, fog: false }));
+      const ink = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.85, 40).rotateX(-Math.PI / 2), basic('#14102E', { transparent: true, opacity: 0.6, depthWrite: false, fog: false })); ink.position.y = -0.02;
+      const sh = new THREE.Shape(); sh.moveTo(1.7, 0.45); sh.lineTo(2.55, 0); sh.lineTo(1.7, -0.45); sh.closePath();
+      const tip = new THREE.Mesh(new THREE.ShapeGeometry(sh).rotateX(-Math.PI / 2), basic('#FF3D57', { depthWrite: false, fog: false }));
+      for (const [m, o] of [[ink, 9], [ring, 10], [tip, 11]]) { m.material.depthTest = false; m.renderOrder = o; } // visible même derrière un mur
+      g.add(ink, ring, tip); this.arrow = g; this.arrowTip = tip;
     }
     if (this.arrow.parent !== G) G.add(this.arrow);
     this.arrow.visible = !!a; if (!a) return;
-    const r = 5.5 + Math.sin(t * 6) * 0.6; this.arrow.position.set(a.x + Math.cos(a.a) * r, 0.7, a.z - Math.sin(a.a) * r); this.arrow.rotation.y = a.a;
+    this.arrow.position.set(a.x, 0.42, a.z); this.arrowTip.rotation.y = a.a;
+    this.arrowTip.position.set(Math.cos(a.a) * Math.sin(t * 5) * 0.12, 0, -Math.sin(a.a) * Math.sin(t * 5) * 0.12);
+    const s = a.near ? 1 + Math.sin(t * 8) * 0.06 : 1; this.arrow.scale.set(s, 1, s);
   }
   // ---------- étiquettes ----------
   setLabels(list) {

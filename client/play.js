@@ -283,7 +283,7 @@ export class Play {
       const free = (S?.scores || []).filter((s) => !s[3]), mine = S?.me?.score ?? 0;
       const last = this.practice || free.length < 2 || mine <= Math.min(...free.map((s) => s[1]));
       const px = this.car ? this.car.x : this.x, pz = this.car ? this.car.z : this.z, d = Math.hypot(tq.x - px, tq.z - pz);
-      if ((this.cop ? d > 20 : last && d > 6)) arrow = { x: px, z: pz, a: Math.atan2(-(tq.z - pz), tq.x - px) };
+      if (d > 2.5) arrow = { x: px, z: pz, a: Math.atan2(-(tq.z - pz), tq.x - px), near: d < 12 }; // cercle aux pieds pour tout le monde
     }
     w.setArrow(arrow, t);
     this.isLast = !!arrow;
