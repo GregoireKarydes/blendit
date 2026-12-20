@@ -187,3 +187,30 @@ kbd{display:inline-block;min-width:30px;text-align:center;font:900 14px Nunito,s
 .help-card .hk{padding:3px 0;font-size:14px}.help-card{max-height:88vh}
 .tools2{bottom:68px}.feed2{bottom:116px}
 .banner{font-size:22px;padding:10px 20px;top:26%}
+/* kill cam */
+.killcam{position:absolute;inset:0;pointer-events:none;z-index:15}
+.kc-bars:before,.kc-bars:after{content:"";position:absolute;left:0;right:0;height:9vh;background:#000}.kc-bars:before{top:0}.kc-bars:after{bottom:0}
+.kc-badge{position:absolute;left:20px;top:calc(9vh + 14px);background:var(--red);color:#fff;font:400 24px "Lilita One",system-ui,sans-serif;padding:6px 14px;border:3px solid var(--ink);border-radius:10px;animation:blink 1s steps(2) infinite}
+.kc-by{position:absolute;left:50%;bottom:calc(9vh + 20px);transform:translateX(-50%);font:400 34px "Lilita One",system-ui,sans-serif;color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke fill;text-shadow:3px 3px 0 var(--ink)}.kc-by b{color:var(--yellow);font-weight:400}
+.kc-skip{position:absolute;right:20px;bottom:calc(9vh + 14px);font-size:12px;color:#ccc}
+/* révélation, une, revanche */
+.reveal{position:absolute;inset:0;pointer-events:none}
+.rv-title{position:absolute;left:50%;top:22px;transform:translateX(-50%);font:400 54px "Lilita One",system-ui,sans-serif;color:var(--yellow);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:5px 5px 0 var(--red);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.rv-leg{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;background:rgba(36,27,58,.85);border-radius:14px;padding:8px 14px}
+.rv-leg span{display:flex;align-items:center;gap:6px;font-weight:900}.rv-leg i{width:18px;height:8px;border-radius:4px;display:inline-block}
+.rv-skip{position:absolute;right:16px;top:16px;pointer-events:auto}
+.end-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0 10px}.btn.rematch{width:auto;min-height:60px;font-size:30px;padding:0 28px;margin:0}
+.une-box{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin:10px 0}.une-box img{width:240px;border:3px solid var(--ink);border-radius:6px;box-shadow:5px 5px 0 rgba(0,0,0,.4);transform:rotate(-2deg)}
+.une-act{display:flex;flex-direction:column;gap:8px}.une-act a.btn{text-decoration:none;display:inline-flex;align-items:center}
+/* enquête au centre */
+.clue-c{position:absolute;left:50%;top:58px;transform:translateX(-50%);text-align:center;background:rgba(36,27,58,.9);border:3px solid var(--yellow);border-radius:16px;padding:8px 18px;box-shadow:4px 4px 0 rgba(0,0,0,.4);min-width:320px}
+.clue-c.flash{animation:clueflash .9s cubic-bezier(.2,1.6,.4,1)}@keyframes clueflash{0%{transform:translateX(-50%) scale(1.35)}100%{transform:translateX(-50%) scale(1)}}
+.cc-t{font:400 14px "Lilita One",system-ui,sans-serif;letter-spacing:.12em;color:var(--yellow)}
+.cc-traits{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.cc-traits span{background:var(--cream);color:var(--ink);border-radius:10px;padding:3px 12px;font:400 20px "Lilita One",system-ui,sans-serif}.cc-traits span.new{background:var(--yellow)}
+.cc-n{font-size:14px}.cc-n b{color:var(--yellow);font-size:18px}
+.rank2{position:absolute;right:12px;top:12px;background:rgba(36,27,58,.85);border:2px solid var(--ink);border-radius:12px;padding:6px 10px;min-width:170px;font-size:14px;pointer-events:none}
+.r2{display:flex;justify-content:space-between;gap:10px}.r2.me{color:var(--yellow)}.r2.out{color:var(--mut)}
+#hud.tv-on .rank2{top:300px}
+.g-t.redl{background:#FF3B3B;animation:blink .5s steps(2) infinite}
+.help-btn2{bottom:12px}.prompt2{bottom:44px}.tools2{bottom:40px}.feed2{bottom:96px}

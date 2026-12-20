@@ -168,3 +168,29 @@ let pendingSong = null;
 export function stopMusic() { if (seq) { clearInterval(seq.id); seq = null; } }
 addEventListener('pointerdown', () => { if (pendingSong && ctx) { const s = pendingSong; pendingSong = null; music(s); } }, { capture: true });
 addEventListener('keydown', () => { if (pendingSong && ctx) { const s = pendingSong; pendingSong = null; music(s); } }, { capture: true });
+
+// ---------- commentateur (synthèse vocale du navigateur) ----------
+let frVoice = null;
+function pickVoice() { const vs = speechSynthesis.getVoices(); frVoice = vs.find((v) => /fr/i.test(v.lang) && /google|thomas|amelie|audrey/i.test(v.name)) || vs.find((v) => /^fr/i.test(v.lang)) || null; }
+if (typeof speechSynthesis !== 'undefined') { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+export function say(text, opts = {}) {
+  if (muted || typeof speechSynthesis === 'undefined' || !text) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; if (frVoice) u.voice = frVoice;
+    u.rate = opts.rate || 1.12; u.pitch = opts.pitch || 1.15; u.volume = 0.95; speechSynthesis.speak(u);
+  } catch {}
+}
+const LINES = {
+  couteau: ['Oh ! Le coup de canif en pleine rue !', 'Discret, précis, efficace. Magnifique !', 'Il ne l’a pas vu venir !'],
+  ecraser: ['Et c’est la crêpe !', 'Quel chauffard ! Le code de la route en pleurs !', 'Strike !'],
+  pousser: ['Plouf ! Il ne savait pas nager !', 'Une baignade surprise !'],
+  plongeon: ['Plongeon olympique, voiture comprise !', 'Il saute au dernier moment !'],
+  bombe: ['Boum ! Feu d’artifice !', 'Le service après-vente ne répond plus !'],
+  incendie: ['Barbecue de coffre ! Les pompiers sont en route !'],
+  arrest: ['Et ce sont les menottes ! Fin de carrière !', 'Pris la main dans le sac !'],
+  bavure: ['Oh non ! Mauvaise personne !', 'La grand-mère va porter plainte !'],
+  alarme: ['Le propriétaire est rentré ! Dehors !'],
+  noye: ['Il a oublié de sauter !'],
+};
+export function commentate(kind) { const l = LINES[kind]; if (l) say(l[Math.floor(Math.random() * l.length)]); }

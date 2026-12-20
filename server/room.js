@@ -10,7 +10,7 @@ export class Room {
   constructor(code, isPublic, onEmpty) {
     this.code = code; this.isPublic = isPublic; this.onEmpty = onEmpty;
     this.clients = new Map(); this.bots = new Map(); this.prefs = new Map();
-    this.host = null; this.state = 'lobby'; this.game = null; this.order = []; this.hunterTurn = 0; this.timers = [];
+    this.host = null; this.rematch = new Set(); this.state = 'lobby'; this.game = null; this.order = []; this.hunterTurn = 0; this.timers = [];
   }
   get size() { return this.clients.size + this.bots.size; }
   join(c) {
@@ -56,6 +56,14 @@ export class Room {
     if (m.type === 'botLevel' && isHost) { const b = this.bots.get(Number(m.id)); if (b) { b.bot = LEVELS[(LEVELS.indexOf(b.bot) + 1) % 3]; this.broadcastLobby(); } return; }
     if (m.type === 'pref' && this.state === 'lobby') { this.prefs.set(c.id, ['any', 'voyou', 'chasseur'].includes(m.role) ? m.role : 'any'); return this.broadcastLobby(); }
     if (m.type === 'back' && this.state === 'lobby') return this.broadcastLobby();
+    // revanche en un clic : dès que l'hôte ou tous les humains la demandent, on relance avec les mêmes joueurs
+    if (m.type === 'rematch' && this.state === 'lobby') {
+      this.rematch.add(c.id);
+      const all = [...this.clients.keys()].every((id) => this.rematch.has(id));
+      for (const o of this.clients.values()) o.send({ type: 'rematch', votes: this.rematch.size, total: this.clients.size, names: [...this.rematch].map((id) => this.clients.get(id)?.name) });
+      if (all || c.id === this.host) this.start();
+      return;
+    }
     // réactions pendant le replay et à l'écran de fin
     if (m.type === 'react' && Date.now() - (c.reactT || 0) > 600 && ['MDR', 'NOOON', 'GG', 'BRAVO', 'OUPS', 'PFFF'].includes(m.r)) { c.reactT = Date.now(); for (const o of this.clients.values()) o.send({ type: 'react', r: m.r, name: c.name }); return; }
     // tenue choisie (débloquée en jouant) et micro
@@ -76,7 +84,7 @@ export class Room {
       // à partir de 8 joueurs, deux Chasseurs font équipe
       if (ids.length >= CFG.TWO_HUNTERS) { const rest = (list.length > 1 ? list : ids).filter((id) => id !== hunter); hunter = [hunter, rest[this.hunterTurn % rest.length]]; this.hunterTurn++; }
     }
-    this.state = 'game';
+    this.state = 'game'; this.rematch = new Set();
     this.game = new Game({
       players: ids.map((id) => this.clients.get(id) || this.bots.get(id)), hunter,
       onEnd: () => { this.state = 'lobby'; this.game = null; this.broadcastLobby(); },

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CFG } from '/shared/config.js';
-import { Kf, npcPos, lights, BANDS, rectPos } from '/shared/city.js';
+import { Kf, npcPos, lights, BANDS, rectPos, clearOrbit } from '/shared/city.js';
 import { makeRng } from '/shared/rng.js';
 
 const { B, R, S } = CFG;
@@ -20,7 +20,7 @@ const TIME = {
   soir: { sky: '#FF9F7F', sun: '#FFAE6B', sunI: 2.0, hemi: '#FFD8C0', hemiG: '#7E6BA8', hemiI: 1.35, off: [-130, 55, 30] },
   nuit: { sky: '#17203F', sun: '#9DB2FF', sunI: 0.55, hemi: '#7D8CD0', hemiG: '#2A2350', hemiI: 0.8, off: [-60, 140, -40] },
 };
-const WEATHER = { clair: { mix: 0, fog: [1.8, 5] }, pluie: { mix: 0.55, to: '#8C97AE', dim: 0.55, fog: [0.9, 2.8] }, brouillard: { mix: 0.75, to: '#CBD3DB', dim: 0.6, fog: [0.5, 1.45] }, neige: { mix: 0.5, to: '#DCE5EE', dim: 0.75, fog: [0.8, 2.4] }, canicule: { mix: 0.25, to: '#79C9FF', dim: 1.12, fog: [1.6, 4.4] } };
+const WEATHER = { clair: { mix: 0, fog: [1.8, 5] }, pluie: { mix: 0.55, to: '#8C97AE', dim: 0.55, fog: [0.9, 2.8] }, brouillard: { mix: 0.45, to: '#CBD3DB', dim: 0.8, fog: [1.15, 3.4] }, neige: { mix: 0.5, to: '#DCE5EE', dim: 0.75, fog: [0.8, 2.4] }, canicule: { mix: 0.25, to: '#79C9FF', dim: 1.12, fog: [1.6, 4.4] } };
 const UP = new THREE.Vector3(0, 1, 0);
 const T = 0.3;
 const clamp = THREE.MathUtils.clamp;
@@ -204,6 +204,16 @@ export class World {
     this.lampEW = new THREE.InstancedMesh(lg, basic('#38E54D'), lampPos.length); this.lampNS = new THREE.InstancedMesh(lg, basic('#FF3B3B'), lampPos.length);
     lampPos.forEach(([x, z], k) => { this.lampEW.setMatrixAt(k, m4.makeTranslation(x, 6.15, z)); this.lampNS.setMatrixAt(k, m4.makeTranslation(x, 5.3, z)); });
     G.add(this.lampEW, this.lampNS);
+    // feux bien visibles : bandes d'arrêt colorées au sol pour les voitures, passages piétons qui passent au vert ou au rouge
+    const bars = [], walks = [];
+    for (let a = 0; a <= N - 1; a++) for (let b = 0; b <= N; b++) {
+      const X = Kf(a), Z = Kf(b); if (rv && inRiver(Z) && !rv.bridges.includes(a)) continue;
+      bars.push([X - 10.2, Z, 0, 'ew'], [X + 10.2, Z, 0, 'ew'], [X, Z - 10.2, Math.PI / 2, 'ns'], [X, Z + 10.2, Math.PI / 2, 'ns']);
+      walks.push([X, Z - 7.6, 0, 'ns'], [X, Z + 7.6, 0, 'ns'], [X - 7.6, Z, Math.PI / 2, 'ew'], [X + 7.6, Z, Math.PI / 2, 'ew']);
+    }
+    const mk = (geo, list, op) => { const m = new THREE.InstancedMesh(geo, basic('#ffffff', { transparent: true, opacity: op, depthWrite: false }), list.length); const q = new THREE.Matrix4(); list.forEach(([x, z, r], k) => m.setMatrixAt(k, q.makeRotationY(r).setPosition(x, 0.09, z))); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3); G.add(m); return m; };
+    this.stopBars = { m: mk(new THREE.BoxGeometry(0.8, 0.06, 11.5), bars, 0.95), list: bars };
+    this.walkLights = { m: mk(new THREE.PlaneGeometry(10, 3).rotateX(-Math.PI / 2), walks, 0.32), list: walks };
     this.streetLamps();
     this.traffic();
     for (const c in batches) {
@@ -241,7 +251,13 @@ export class World {
   }
   makeWeather() {
     if (this.precip) { this.scene.remove(this.precip); this.precip.geometry.dispose(); this.precip = null; }
-    const w = this.weather; if (w !== 'pluie' && w !== 'neige') return;
+    const w = this.weather;
+    if (w === 'brouillard') {
+      // nappes de brume qui dérivent au ras du sol : on voit que c'est du brouillard, pas un bug d'affichage
+      const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,0.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
+      for (let k = 0; k < 26; k++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat); const s = rr(40, 90); m.scale.set(s, 1, s * rr(0.5, 0.9)); const x0 = rr(-60, WX + 40), z0 = rr(-40, ZMAX + 40), y = rr(2.5, 6), v = rr(1.5, 3.5); m.position.set(x0, y, z0); G.add(m); anims.push((t) => { m.position.x = ((x0 + t * v + 80) % (WX + 160)) - 80; }); }
+    } if (w !== 'pluie' && w !== 'neige') return;
     const n = w === 'pluie' ? 5000 : 3500, rain = w === 'pluie';
     const pos = new Float32Array(n * (rain ? 6 : 3)), seed = [];
     for (let i = 0; i < n; i++) seed.push([Math.random() * 220 - 110, Math.random() * 90, Math.random() * 220 - 110, Math.random()]);
@@ -741,6 +757,14 @@ export class World {
       T.g.position.set(T.pos, 0.3, T.line); T.g.rotation.y = T.dir > 0 ? 0 : Math.PI;
     }
     this.lampEW.material.color.set(L.ew ? '#38E54D' : L.ewAmber ? '#FFB703' : '#FF3B3B');
+    if (this.stopBars) {
+      const c = new THREE.Color(), col = (ax) => (ax === 'ew' ? (L.ew ? '#38E54D' : L.ewAmber ? '#FFB703' : '#FF3B3B') : (L.ns ? '#38E54D' : L.nsAmber ? '#FFB703' : '#FF3B3B'));
+      const walk = (ax) => (ax === 'ns' ? (!L.ns && !L.nsAmber ? '#38E54D' : '#FF3B3B') : (!L.ew && !L.ewAmber ? '#38E54D' : '#FF3B3B')); // le piéton passe quand les voitures de cette rue sont au rouge
+      const key = (L.ew ? 1 : 0) + (L.ewAmber ? 2 : 0) + (L.ns ? 4 : 0) + (L.nsAmber ? 8 : 0);
+      if (key !== this.lightKey) { this.lightKey = key;
+        this.stopBars.list.forEach((b, k) => this.stopBars.m.setColorAt(k, c.set(col(b[3])))); this.stopBars.m.instanceColor.needsUpdate = true;
+        this.walkLights.list.forEach((b, k) => this.walkLights.m.setColorAt(k, c.set(walk(b[3])))); this.walkLights.m.instanceColor.needsUpdate = true; }
+    }
     this.lampNS.material.color.set(L.ns ? '#38E54D' : L.nsAmber ? '#FFB703' : '#FF3B3B');
   }
 
@@ -762,7 +786,8 @@ export class World {
       band: IM(new THREE.CylinderGeometry(0.535, 0.535, 0.16, 12), W, false),
       capDome: IM(half(0.62), W), visor: IM(new THREE.BoxGeometry(0.75, 0.08, 0.95), W, false), beanie: IM(half(0.64, 0.6), W), pom: IM(new THREE.IcosahedronGeometry(0.22, 1), toon('#FFFFFF'), false),
       legL: IM(new THREE.CapsuleGeometry(0.19, 0.4, 2, 6), W), legR: IM(new THREE.CapsuleGeometry(0.19, 0.4, 2, 6), W),
-      canopy: IM(new THREE.CylinderGeometry(0.05, 1.35, 0.55, 8), W), canopyK: IM(new THREE.CylinderGeometry(0.15, 1.5, 0.72, 8), INK, false),
+      // parapluie plus petit et transparent : il ne cache plus la personne en dessous
+      canopy: IM(new THREE.CylinderGeometry(0.05, 0.95, 0.4, 8), new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: grad, transparent: true, opacity: 0.45, depthWrite: false }), false), canopyK: IM(new THREE.TorusGeometry(0.95, 0.05, 4, 16).rotateX(Math.PI / 2).translate(0, -0.2, 0), INK, false),
       handle: IM(new THREE.CylinderGeometry(0.05, 0.05, 1.7, 4), toon('#3E2C23'), false),
       phone: IM(new THREE.BoxGeometry(0.16, 0.55, 0.3), toon('#1B1B1B'), false),
       tall: IM(new THREE.CylinderGeometry(0.5, 0.5, 1.1, 12), W), tallK: IM(new THREE.CylinderGeometry(0.63, 0.63, 1.25, 12), INK, false),
@@ -771,7 +796,9 @@ export class World {
       bag: IM(new THREE.BoxGeometry(0.75, 0.52, 0.22), toon('#6D4C41')), pack: IM(new THREE.BoxGeometry(0.5, 0.95, 0.85), W), shop: IM(new THREE.BoxGeometry(0.75, 0.8, 0.25), toon('#E9C46A')),
       dogBody: IM(new THREE.BoxGeometry(1.15, 0.55, 0.5), W), dogK: IM(new THREE.BoxGeometry(1.4, 0.8, 0.75), INK, false), dogHead: IM(new THREE.BoxGeometry(0.55, 0.5, 0.48), W), dogTail: IM(new THREE.BoxGeometry(0.42, 0.12, 0.12), W, false),
     };
-    this.mk = new THREE.InstancedMesh(new THREE.ConeGeometry(1.4, 2.6, 4).rotateX(Math.PI), basic('#FFD23F'), NP); this.mk.frustumCulled = false; this.mk.count = 0; G.add(this.mk);
+    this.mk = new THREE.InstancedMesh(new THREE.ConeGeometry(0.9, 1.6, 4).rotateX(Math.PI), basic('#FFD23F'), NP); this.mk.frustumCulled = false; this.mk.count = 0; G.add(this.mk);
+    // suspects : un simple anneau jaune au sol, qui ne cache rien
+    this.sus = new THREE.InstancedMesh(new THREE.RingGeometry(1.05, 1.45, 20).rotateX(-Math.PI / 2), basic('#FFD23F', { transparent: true, opacity: 0.9, depthWrite: false }), NP); this.sus.frustumCulled = false; this.sus.count = 0; G.add(this.sus);
     this.slots = []; // état d'affichage par instance
     for (let i = 0; i < NP; i++) this.slots.push({ look: null, parts: [], hidden: true, wasHidden: true, x: 0, z: 0, yaw: 0, ph: Math.random() * 6 });
     this.city.people.forEach((p, i) => this.setLook(i, p.look));
@@ -798,12 +825,13 @@ export class World {
     const I = this.inst, mB = new THREE.Matrix4(), m2 = new THREE.Matrix4(), m3 = new THREE.Matrix4(), m4 = new THREE.Matrix4(), mL = new THREE.Matrix4(), mR = new THREE.Matrix4(), mT = new THREE.Matrix4();
     const q = new THREE.Quaternion(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
     const legM = (z, sw) => mL.makeTranslation(0, 0.95, z).multiply(mR.makeRotationZ(sw)).multiply(mT.makeTranslation(0, -0.42, 0));
-    this.charPos.length = 0; let mkc = 0;
+    this.charPos.length = 0; let mkc = 0, susc = 0;
     const write = (i, x, z, yaw, moving, speed, hidden, extraY = 0, roll = 0, squash = 1, pitch = 0, ges = null) => {
       const s = this.slots[i];
       if (hidden) { if (!s.wasHidden) { for (const k of [...s.parts, 'legL', 'legR', 'phone', ...DOG]) I[k].setMatrixAt(i, ZERO); s.wasHidden = true; } return; }
       s.wasHidden = false; s.x = x; s.z = z;
       if (ges === 'look') yaw += Math.sin(t * 2.2 + i) * 0.9; else if (ges === 'shoe') { squash = 0.72; pitch = 0.35; extraY -= 0.25; }
+      else if (ges === 'dance') { const b = t * 7 + i; yaw += Math.sin(b * 0.5) * 1.4; extraY += Math.abs(Math.sin(b)) * 0.55; squash = 1 + Math.sin(b * 2) * 0.08; roll += Math.sin(b * 0.5) * 0.25; moving = true; speed = 3; }
       const l = s.look;
       if (moving) s.ph += dt * speed * 4.4; const bob = moving ? Math.abs(Math.sin(s.ph)) * 0.16 : 0, sw = moving ? Math.sin(s.ph) * 0.65 : 0, sq = moving ? Math.sin(s.ph * 2) * 0.035 : Math.sin(t * 2 + i) * 0.02;
       q.setFromAxisAngle(UP, yaw); pv.set(x, 0.3 + bob + extraY, z); sv.set(l.sc * l.sx * (squash < 1 ? 1.6 : 1), l.sc * l.sy * (1 + sq) * squash, l.sc * l.sx * (squash < 1 ? 1.6 : 1));
@@ -816,19 +844,20 @@ export class World {
         pv.set(x, 0.3 + Math.abs(Math.sin(s.ph * 1.3)) * 0.22, z); sv.set(1, 1, 1); m3.compose(pv, q, sv).multiply(m2.makeTranslation(0.4, 0, 1.6));
         for (const k of DOG) { m4.multiplyMatrices(m3, DLOC[k]); if (k === 'dogTail') m4.multiply(m2.makeRotationY(Math.sin(t * 12 + i) * 0.7)); I[k].setMatrixAt(i, m4); }
       }
-      if (markerFn && markerFn(l, i)) this.mk.setMatrixAt(mkc++, m2.makeTranslation(x, 6 + Math.sin(t * 4 + i) * 0.3, z));
+      if (markerFn && markerFn(l, i)) this.sus.setMatrixAt(susc++, m2.makeTranslation(x, 0.42, z));
     };
     const people = this.city.people, now = performance.now() / 1000;
     for (let i = 0; i < people.length; i++) {
       const p = people[i];
       const pos = npcPos(p, Math.max(0, t));
       const D = this.dying.get(p.id);
-      if (D && now - D.t0 < 1.5) { // mort cartoon : la victime s'envole, s'écrase ou tournoie avant de disparaître
-        const k = (now - D.t0) / 1.5, m = D.method;
-        if (m === 'bombe') write(i, D.x + D.vx * k * 10, D.z + D.vz * k * 10, D.yaw + k * 20, false, 0, false, Math.sin(k * Math.PI) * 14, k * 12);
-        else if (m === 'ecraser') write(i, D.x + D.vx * k * 3, D.z + D.vz * k * 3, D.yaw, false, 0, false, 0, 0, Math.max(0.12, 1 - k * 6));
-        else if (m === 'pousser') write(i, D.x + D.vx * k * 5, D.z + D.vz * k * 5, D.yaw + k * 6, false, 0, false, Math.sin(k * Math.PI) * 4 - k * 3, k * 4);
-        else write(i, D.x, D.z, D.yaw + k * 14, false, 0, false, Math.sin(Math.min(1, k * 2) * Math.PI) * 1.5, 0, 1, Math.min(1, k * 2.5) * Math.PI / 2);
+      if (D && now - D.t0 < 2.2) { // mort cartoon très exagérée : vols planés, rebonds, vrilles, crêpe
+        const k = (now - D.t0) / 2.2, m = D.method;
+        const bounce = (k0, h) => { const u = Math.max(0, k - k0) / (1 - k0); return Math.abs(Math.sin(u * Math.PI * 3)) * h * (1 - u); };
+        if (m === 'bombe') { const f = Math.min(1, k / 0.7); write(i, D.x + D.vx * f * 18, D.z + D.vz * f * 18, D.yaw + k * 40, false, 0, false, k < 0.7 ? Math.sin(f * Math.PI) * 24 : bounce(0.7, 2.5), k * 30, 1, k * 18); }
+        else if (m === 'ecraser') { const f = Math.min(1, k / 0.45); write(i, D.x + D.vx * f * 12, D.z + D.vz * f * 12, D.yaw + f * 25, false, 0, false, k < 0.45 ? Math.sin(f * Math.PI) * 6 : 0, k < 0.45 ? f * 15 : 0, k < 0.45 ? 1 : 0.1, 0); }
+        else if (m === 'pousser') write(i, D.x + D.vx * k * 9, D.z + D.vz * k * 9, D.yaw + k * 16, false, 0, false, Math.sin(k * Math.PI) * 7 - k * 4, k * 9);
+        else write(i, D.x, D.z, D.yaw + Math.min(1, k * 1.6) * 20, false, 0, false, (k < 0.35 ? Math.sin(k / 0.35 * Math.PI) * 3.5 : bounce(0.35, 1.4)), 0, 1, Math.min(1, k * 2) * Math.PI / 2);
         continue;
       }
       const hidden = dead.has(p.id) || !!pos.hidden;
@@ -845,8 +874,8 @@ export class World {
     }
     for (const [aid, i] of this.playerSlots) if (!seen.has(aid)) write(i, 0, 0, 0, false, 0, true);
     for (const k in I) I[k].instanceMatrix.needsUpdate = true;
-    if (highlight) for (const h of highlight) this.mk.setMatrixAt(mkc++, m2.compose(new THREE.Vector3(h.x, 7.5 + Math.sin(t * 6) * 0.5, h.z), new THREE.Quaternion(), new THREE.Vector3(1.6, 1.6, 1.6)));
-    this.mk.count = mkc; this.mk.instanceMatrix.needsUpdate = true;
+    if (highlight) for (const h of highlight) this.mk.setMatrixAt(mkc++, m2.compose(new THREE.Vector3(h.x, 6.2 + Math.sin(t * 6) * 0.4, h.z), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1)));
+    this.mk.count = mkc; this.mk.instanceMatrix.needsUpdate = true; this.sus.count = susc; this.sus.instanceMatrix.needsUpdate = true;
   }
   // ---------- voitures du jeu ----------
   syncCars(list, t, bombs) {
@@ -935,9 +964,16 @@ export class World {
     const p = this.city.people[npc]; if (!p) return;
     const q = npcPos(p, Math.max(0, this.lastT || 0)), a = Math.random() * 6.28;
     this.dying.set(npc, { t0: performance.now() / 1000, method, x: q.x || x, z: q.z || z, yaw: q.yaw || 0, vx: Math.cos(a), vz: Math.sin(a) });
-    setTimeout(() => { this.dying.delete(npc); if (method !== 'plongeon' && method !== 'incendie') this.ghost(q.x || x, q.z || z); }, 1500);
-    if (method === 'pousser' || method === 'plongeon') setTimeout(() => this.splash(q.x || x, q.z || z), method === 'pousser' ? 700 : 0);
-    else if (method === 'couteau') this.poof(q.x || x, q.z || z);
+    const D = this.dying.get(npc), endX = (q.x || x) + D.vx * ({ bombe: 18, ecraser: 12, pousser: 9 }[method] || 0), endZ = (q.z || z) + D.vz * ({ bombe: 18, ecraser: 12, pousser: 9 }[method] || 0);
+    setTimeout(() => { this.dying.delete(npc); if (method !== 'plongeon' && method !== 'incendie') { this.ghost(endX, endZ); this.stars(endX, endZ); } }, 2200);
+    if (method === 'pousser' || method === 'plongeon') setTimeout(() => this.splash(endX, endZ), method === 'pousser' ? 1100 : 0);
+    else if (method === 'couteau' || method === 'ecraser') this.poof(q.x || x, q.z || z);
+  }
+  // petites étoiles qui tournent, comme dans les dessins animés
+  stars(x, z) {
+    const g = new THREE.Group(); g.position.set(x, 1.6, z); G.add(g);
+    for (let k = 0; k < 5; k++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), basic('#FFD23F')); s.position.set(Math.cos(k * 1.256) * 1.1, 0, Math.sin(k * 1.256) * 1.1); g.add(s); }
+    const t0 = performance.now(); const f = () => { const k = (performance.now() - t0) / 1000; g.rotation.y = k * 5; g.position.y = 1.6 + Math.sin(k * 6) * 0.15; if (k < 2.2) requestAnimationFrame(f); else G.remove(g); }; f();
   }
   hop(ids) { const now = performance.now() / 1000; for (const id of ids) this.hops.set(id, now + Math.random() * 0.3); }
   alarm(x, z) {
@@ -975,7 +1011,7 @@ export class World {
     const r = T.el.getBoundingClientRect(), c = this.renderer.domElement.getBoundingClientRect();
     if (!r.width) return;
     const k = (performance.now() - T.t0) / 1000, a = T.a + k * 0.25, cam = this.tvCam;
-    cam.position.set(T.x + Math.cos(a) * 11, 17, T.z + Math.sin(a) * 11); cam.lookAt(T.x, 1, T.z); cam.aspect = r.width / r.height; cam.updateProjectionMatrix();
+    const cp = clearOrbit(this.city, T.x, T.z, a, 11, 17); cam.position.set(cp.x, cp.y, cp.z); cam.lookAt(T.x, 1, T.z); cam.aspect = r.width / r.height; cam.updateProjectionMatrix();
     const x = r.left - c.left, y = c.height - (r.top - c.top) - r.height, R = this.renderer;
     R.setScissorTest(true); R.setScissor(x, y, r.width, r.height); R.setViewport(x, y, r.width, r.height);
     const f0 = this.fog.near, f1 = this.fog.far; this.fog.near = 20 * Math.max(1.1, this.fogK?.[0] || 1.8); this.fog.far = 20 * Math.max(3, this.fogK?.[1] || 5);
@@ -1003,6 +1039,8 @@ export class World {
     this.part(new THREE.SphereGeometry(0.35, 6, 4), '#FFFFFF', x, 15, z, [0, -2, 0], 0.75, { grav: 30 });
     setTimeout(() => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.9, 10).rotateX(-Math.PI / 2), basic('#FFFFFF')); m.position.set(x, 0.38, z); G.add(m); setTimeout(() => G.remove(m), 15000); }, 700);
   }
+  // photo de l'écran (pour la une de la Gazette)
+  capture() { try { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/jpeg', 0.85); } catch { return null; } }
   // flèche au sol qui pointe vers la cible
   setArrow(a, t) {
     if (!this.arrow) {

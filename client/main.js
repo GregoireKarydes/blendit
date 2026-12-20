@@ -3,6 +3,8 @@ import { World } from './render.js';
 import { Play } from './play.js';
 import { Replay } from './replay.js';
 import { MenuScene } from './menu.js';
+import { Reveal } from './reveal.js';
+import { makeUne } from './une.js';
 import * as A from './audio.js';
 import * as V from './voice.js';
 
@@ -55,13 +57,14 @@ function gainXp(m) {
 }
 function handle(m) {
   if (m.type === 'react') return showReact(m);
+  if (m.type === 'rematch') { $('e-rematch').textContent = `${m.names.join(', ')} ${m.votes > 1 ? 'veulent' : 'veut'} la revanche (${m.votes}/${m.total}) · l’hôte peut lancer directement`; $('btn-rematch').textContent = `REVANCHE ! (${m.votes}/${m.total})`; return; }
   if (m.type === 'rtc') return V.onSignal(m);
   if (m.type === 'lobby' && !lobby) A.play('event');
   if (m.type === 'welcome') { myId = m.id; return; }
   if (m.type === 'error') { $('home-err').textContent = m.text; toast(m.text); return; }
-  if (m.type === 'lobby') { lobby = m; renderLobby(); V.syncPeers(m); if (!play && !replay && $('end').hidden) show('lobby'); history.replaceState(null, '', '?room=' + m.code); return; }
+  if (m.type === 'lobby') { lobby = m; renderLobby(); V.syncPeers(m); if (!play && !replay && !reveal && $('end').hidden) show('lobby'); history.replaceState(null, '', '?room=' + m.code); return; }
   if (m.type === 'start') {
-    if (play) play.destroy();
+    if (play) play.destroy(); if (replay) { const r = replay; replay = null; r.onDone = () => {}; r.finish(); } if (reveal) { const r = reveal; reveal = null; r.onDone = () => {}; r.finish(); }
     menu.stop(); show('game'); world.resize();
     play = new Play(world, m, send, $('hud'));
     window.BL = play;
@@ -71,15 +74,36 @@ function handle(m) {
     if (play) { play.destroy(); play = null; }
     lastEnd = m; renderEnd(m); gainXp(m); V.setVolumes(null);
     A.play('fanfare');
-    if (m.replay && m.replay.length && world) startReplay(); else show('end');
+    $('btn-rematch').textContent = 'REVANCHE !'; $('e-rematch').textContent = ''; $('e-une').hidden = true;
+    if (m.replay && m.replay.length && world) startReplay(); else startReveal(null, null);
     return;
   }
   if (play) play.on(m);
 }
 
+// fin de partie : replay des meilleurs moments, puis révélation des trajets, puis la une et l'écran de fin
+let reveal = null;
 function startReplay() {
   menu.stop(); show('game'); if (replay) replay.finish();
-  replay = new Replay(world, lastEnd, $('hud'), () => { replay = null; show('end'); });
+  replay = new Replay(world, lastEnd, $('hud'), (photo, best) => { replay = null; startReveal(photo, best); });
+}
+function startReveal(photo, best) {
+  if (!lastEnd || !(lastEnd.trails || []).length) return finishEnd(photo, best);
+  menu.stop(); show('game');
+  reveal = new Reveal(world, lastEnd, $('hud'), () => { reveal = null; finishEnd(photo || world.capture(), best); });
+}
+async function finishEnd(photo, best) {
+  show('end');
+  best = best || [...(lastEnd.replay || [])].sort((a, b) => b.w - a.w)[0];
+  try {
+    const url = await makeUne(lastEnd, photo, best);
+    $('e-une-img').src = url; $('btn-une-dl').href = url; $('e-une').hidden = false;
+    $('btn-une-share').onclick = async () => {
+      try { const blob = await (await fetch(url)).blob(), file = new File([blob], 'blendit-gazette.jpg', { type: 'image/jpeg' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'La Gazette de Blendit', text: 'Ce soir à Blendit…' });
+        else { await navigator.clipboard.writeText(location.origin); toast('Lien du jeu copié : télécharge la une pour la poster'); } } catch {}
+    };
+  } catch (e) { console.warn(e); }
 }
 function renderLobby() {
   const L = lobby;
@@ -138,5 +162,6 @@ $('btn-leave').onclick = () => { location.href = '/'; };
 $('btn-copy').onclick = async () => { const url = location.origin + '/?room=' + lobby.code; try { await navigator.clipboard.writeText(url); toast('Lien copié'); } catch { toast(url); } };
 $('btn-back').onclick = () => { if (replay) replay.finish(); show('lobby'); send({ type: 'back' }); };
 $('btn-replay').onclick = () => { if (lastEnd) startReplay(); };
+$('btn-rematch').onclick = () => { send({ type: 'rematch' }); A.play('event'); };
 const room = new URLSearchParams(location.search).get('room');
 if (room) { $('code').value = room.toUpperCase(); if (store('blendit-name')) send({ type: 'join', code: room.toUpperCase() }); }

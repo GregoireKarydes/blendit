@@ -1,6 +1,6 @@
 // Replay de fin de partie : les meilleurs moments rejoués dans la ville, au ralenti, avec commentaires.
 import * as THREE from 'three';
-import { npcPos } from '/shared/city.js';
+import { npcPos, clearOrbit } from '/shared/city.js';
 import * as A from './audio.js';
 const SND = { couteau: 'paf', ecraser: 'splat', pousser: 'plouf', plongeon: 'plouf', bombe: 'boom', incendie: 'whoosh', noye: 'plouf', alarme: 'alarm', arrest: 'siren', bavure: 'trombone' };
 
@@ -41,7 +41,7 @@ export class Replay {
     this.el.querySelector('#rp-title').textContent = `${this.k + 1}/${this.list.length} · ${h.title}`;
     this.el.querySelector('#rp-joke').textContent = pick(JOKES[h.kind] || ['Moment d’anthologie.']);
   }
-  finish() { if (this.stopped) return; this.stopped = true; cancelAnimationFrame(this.raf); this.el.innerHTML = ''; this.w.setLabels([]); this.onDone(); }
+  finish() { if (this.stopped) return; this.stopped = true; cancelAnimationFrame(this.raf); this.el.innerHTML = ''; this.w.setLabels([]); this.onDone(this.photo, this.photoH); }
   frameAt(t) {
     const F = this.h.frames; if (!F.length) return null;
     let i = 0; while (i < F.length - 1 && F[i + 1].t <= t) i++;
@@ -70,8 +70,9 @@ export class Replay {
     w.syncCars(list, this.gt);
     w.updateCrowd(this.gt, dt * slow, this.dead, chars, null, []);
     this.ang += dt * 0.18;
-    const r = 34, cam = w.camera;
-    cam.position.set(h.x + Math.cos(this.ang) * r, 24, h.z + Math.sin(this.ang) * r); cam.lookAt(new THREE.Vector3(h.x, 1, h.z));
+    const cam = w.camera, cp = clearOrbit(w.city, h.x, h.z, this.ang, 28, 22);
+    this.cam = this.cam && this.camK === this.k ? this.cam.lerp(new THREE.Vector3(cp.x, cp.y, cp.z), Math.min(1, dt * 3)) : new THREE.Vector3(cp.x, cp.y, cp.z); this.camK = this.k;
+    cam.position.copy(this.cam); cam.lookAt(new THREE.Vector3(h.x, 1, h.z));
     this.labels = (this.labels || []).filter((l) => l.until > now);
     w.setLabels(this.labels.map((l) => ({ x: l.x, y: 6 + (now - l.t0) / 1000 * 2, z: l.z, text: l.text, bg: l.bg, big: true, comic: true })));
     w.frame(this.gt, dt, { x: h.x, z: h.z }, 70);
@@ -87,7 +88,8 @@ export class Replay {
     else if (h.kind === 'arrest') { w.addRing(h.x, h.z, 4, '#3A86FF', 2, 0.3); w.confetti(h.x, h.z, 16); }
     else if (h.kind === 'bavure') w.addRing(h.x, h.z, 4, '#FF5A5F', 2, 0.3);
     else w.poof(h.x, h.z);
-    A.play(SND[h.kind] || 'paf', h.x, h.z, 1);
+    A.play(SND[h.kind] || 'paf', h.x, h.z, 1); A.commentate(h.kind);
+    if (!this.photo || h.w > this.photoW) setTimeout(() => { if (this.stopped) return; const p = this.w.capture(); if (p) { this.photo = p; this.photoW = h.w; this.photoH = h; } }, 350);
     const now = performance.now();
     this.labels.push({ x: h.x, z: h.z, text: SFX[h.kind] || 'PAF !', bg: h.kind === 'bombe' ? '#FF9F1C' : '#FFD23F', t0: now, until: now + 2200 });
   }

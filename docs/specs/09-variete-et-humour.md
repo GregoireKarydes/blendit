@@ -68,3 +68,19 @@ Quand on remplit un contrat, la caméra fait un petit zoom et l'écran tremble. 
 ## Replay
 
 Le serveur enregistre la position des joueurs et des voitures volées deux fois par seconde, et note les moments forts (meurtres, explosions, alarmes, arrestations, bavures, noyades). À la fin, les 4 meilleurs moments sont rejoués dans la ville : caméra qui tourne autour de l'action, ralenti au moment clé, onomatopée, titre et commentaire moqueur. On peut passer le replay ou le revoir depuis l'écran de fin.
+
+
+## Retours de la première partie de test (20/12)
+
+- **Ville resserrée** : 5×5 pâtés jusqu'à 4 joueurs, 6×6 jusqu'à 7, 7×7 au-delà (avant : 7 à 9). Moins de passants (environ 200 au lieu de 450).
+- **On se croise** : les cibles sont plus proches (20 à 80 m), une fois sur deux près d'un autre Voyou, et les Voyous apparaissent moins loin les uns des autres.
+- **Caméra** : elle passe au-dessus quand un immeuble cache le joueur ; la kill cam, le replay et le flash télé choisissent un angle dégagé.
+- **Parapluies** plus petits et transparents, et moins nombreux.
+- **Classement** compact en haut à droite (podium + toi). Plus de bandeau Gazette en jeu : les brèves passent par le flash télé et le fil.
+- **Arrêté = recrue de la police** (plus de pigeon).
+- **Feux lisibles** : bandes d'arrêt colorées au sol, passages piétons qui passent au vert ou au rouge, alerte « FEU ROUGE » au volant.
+- **Autre chose que le couteau** : kidnapping avec une voiture libre jusqu'à 16 m, bombe collée sur la cible (6 s), incendie sans descendre (on saute et ça brûle), flèche vers l'eau quand quelqu'un est dans le coffre, écraser plus facile, poussée possible jusqu'à 8 m de l'eau.
+- **Enquête au centre de l'écran** pour le Chasseur ; les suspects ont un anneau jaune au sol au lieu d'un gros repère.
+- **Outils du Chasseur** : le témoin interrogé montre aussi la zone où se trouve le coupable ; les jumelles repèrent ceux qui ont couru récemment ou qui ont de la chaleur ; les barrages signalent les piétons nerveux.
+- **Brouillard** plus léger, avec des nappes de brume visibles.
+- **Pour les clips** : kill cam au ralenti commentée, morts plus exagérées (étoiles qui tournent), danse (touche 4), révélation « Où étiez-vous ? », une de la Gazette à télécharger ou partager, revanche en un clic.

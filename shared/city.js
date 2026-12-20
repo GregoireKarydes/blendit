@@ -73,7 +73,8 @@ export const LANDMARK_NAMES = {
   commercial: 'Centre commercial', cinema: 'Cinéma', zoo: 'Zoo', piscine: 'Piscine', halle: 'Marché couvert', chantier: 'Chantier', cimetiere: 'Cimetière', universite: 'Université',
 };
 const WALKABLE = new Set(['parc', 'cimetiere', 'universite']);
-export const sizeFor = (players) => (players <= 4 ? 7 : players <= 8 ? 8 : 9);
+// ville resserrée : on se croise vraiment (5×5 pâtés jusqu'à 4 joueurs, 6×6 jusqu'à 7, 7×7 au-delà)
+export const sizeFor = (players) => (players <= 4 ? 5 : players <= 7 ? 6 : 7);
 
 // Adapte un look à l'ambiance : parapluies sous la pluie, bonnets en hiver, t-shirts en été…
 export function adjustLook(l, amb, g) {
@@ -86,7 +87,7 @@ export function adjustLook(l, amb, g) {
     if (l.hat === 'beanie') l.hat = 'cap';
     if (g.r() < 0.35) l.glasses = true;
   }
-  if (amb.weather === 'pluie') { if (g.r() < 0.55) l.acc = 1; }
+  if (amb.weather === 'pluie') { if (g.r() < 0.3) l.acc = 1; }
   else if (l.acc === 1 && g.r() < 0.6) l.acc = 0;
   if (amb.time === 'nuit' && g.r() < 0.5) l.glasses = false;
   return l;
@@ -133,10 +134,10 @@ export function generateCity(seed, opts = {}) {
   const land = {}, used = new Set();
   const free = (f) => { for (let k = 0; k < 400; k++) { const i = g.int(0, N - 3), j = g.int(0, N - 1), key = i + ',' + j; if (landBlock(i, j) && !used.has(key) && (!f || f(type[i][j]))) { used.add(key); return key; } } return null; };
   const pool = ['banque', 'commissariat', 'fete', 'stade', 'mairie', 'hopital', 'gare', 'commercial', 'cinema', 'zoo', 'piscine', 'halle', 'chantier', 'cimetiere', 'universite'].sort(() => g.r() - 0.5);
-  const nLand = 5 + (N - 7) * 2 + g.int(0, 2);
+  const nLand = Math.max(3, N - 2 + g.int(0, 1));
   const rule = { banque: (t) => t === 'centre', mairie: (t) => t === 'centre' || t === 'vieux', halle: (t) => t === 'vieux', commercial: (t) => t !== 'vieux', chantier: (t) => t === 'centre' || t === 'residentiel', cimetiere: (t) => t !== 'centre', zoo: (t) => t !== 'centre' };
   for (const name of pool.slice(0, nLand)) { const k = free(rule[name]) || free(); if (k) land[k] = name; }
-  for (let k = 0; k < 2 + (N >= 8 ? 1 : 0); k++) { const b = free(k === 0 ? (t) => t === 'residentiel' : null); if (b) land[b] = 'parc'; }
+  for (let k = 0; k < (N >= 7 ? 2 : 1); k++) { const b = free(k === 0 ? (t) => t === 'residentiel' : null); if (b) land[b] = 'parc'; }
   city.land = land;
   const blocksOf = (f) => { const out = []; for (let i = 0; i < N - 1; i++) for (let j = 0; j < N; j++) if (landBlock(i, j) && f(i, j)) out.push([i, j]); return out; };
   const parks = blocksOf((i, j) => land[i + ',' + j] === 'parc');
@@ -168,12 +169,12 @@ export function generateCity(seed, opts = {}) {
   const add = (p) => { p.W = city.warp; p.id = people.length; p.look = adjustLook(p.look || randomLook(g), city.ambiance, g); people.push(p); return p; };
   const loopBlocks = blocksOf(() => true);
   const pickLoopBlock = () => { for (;;) { const [i, j] = g.pick(loopBlocks); if (i === N - 2 && g.r() < 0.5) continue; return [i, j]; } };
-  const nLoop = Math.round(210 * sc), nIdle = Math.round(18 * sc);
+  const nLoop = Math.round(150 * sc), nIdle = Math.round(14 * sc); // moins de monde : chaque passant compte
   // la plupart des promeneurs s'arrêtent de temps en temps : téléphone, regard autour, lacet à refaire
   for (let k = 0; k < nLoop; k++) { const [i, j] = pickLoopBlock(); const P = g.range(16, 40); add({ kind: 'loop', x0: i * S, z0: j * S, s0: g.r() * 4 * (B - 3), dir: g.r() < 0.5 ? 1 : -1, sp: g.range(1.2, 2.0), P: g.r() < 0.75 ? P : 0, D: g.range(1.5, 5), ph: g.r() * P, ges: g.pick(['phone', 'phone', 'look', 'shoe']) }); }
   for (let k = 0; k < nIdle; k++) { const [i, j] = pickLoopBlock(); const q = perimPos({ x0: i * S, z0: j * S, dir: 1 }, g.r() * 4 * (B - 3)); add({ kind: 'idle', ix: q.x, iz: q.z, yaw0: g.r() * 6.28, x0: i * S, z0: j * S }); }
   // groupes qui discutent
-  for (let k = 0; k < Math.round(12 * sc); k++) {
+  for (let k = 0; k < Math.round(9 * sc); k++) {
     const [i, j] = pickLoopBlock(); const c = perimPos({ x0: i * S, z0: j * S, dir: 1 }, g.r() * 4 * (B - 3)); const n = g.int(3, 5);
     for (let m = 0; m < n; m++) { const a = (m / n) * 6.28 + g.r() * 0.3; add({ kind: 'group', ix: c.x + Math.cos(a) * 1.1, iz: c.z + Math.sin(a) * 1.1, yaw0: Math.atan2(Math.sin(a), -Math.cos(a)), x0: i * S, z0: j * S }); }
   }
@@ -401,4 +402,27 @@ export function stepCar(car, inp, dt, city) {
   const nx = car.x + fx * car.speed * dt, nz = car.z + fz * car.speed * dt, sg = car.speed >= 0 ? 1 : -1;
   if (carBlocked(city, nx + fx * 2.1 * sg, nz + fz * 2.1 * sg) || carBlocked(city, nx, nz)) { car.speed *= -0.25; return; }
   car.x = nx; car.z = nz;
+}
+
+// ---------- hauteur des bâtiments (pour que la caméra ne passe jamais derrière un immeuble) ----------
+const LM_H = { banque: 12, commissariat: 10, fete: 21, stade: 16, parc: 7, mairie: 19, hopital: 13, gare: 12, commercial: 11, cinema: 12, zoo: 9, piscine: 5, halle: 9, chantier: 24, cimetiere: 9, universite: 15 };
+const TYPE_H = { centre: 44, vieux: 13, residentiel: 8, port: 22 };
+export function heightAt(city, x, z) {
+  const i = Math.floor(x / S), j = Math.floor(z / S);
+  if (i < 0 || j < 0 || i >= city.N || j >= city.N) return 0;
+  const lx = x - i * S, lz = z - j * S; if (lx < 2 || lz < 2 || lx > B - 2 || lz > B - 2) return 0;
+  const lm = city.land[i + ',' + j]; return lm ? LM_H[lm] || 14 : TYPE_H[city.type[i][j]] || 0;
+}
+// Le segment caméra → cible traverse-t-il un bâtiment ?
+export function occluded(city, cx, cy, cz, tx, ty, tz) {
+  for (let k = 1; k < 28; k++) { const u = k / 28, x = cx + (tx - cx) * u, y = cy + (ty - cy) * u, z = cz + (tz - cz) * u; if (y < heightAt(city, x, z)) return true; }
+  return false;
+}
+// Position de caméra en orbite qui voit la cible : on tourne, puis on monte si besoin
+export function clearOrbit(city, tx, tz, ang, r, h) {
+  for (const [dr, dh] of [[1, 1], [0.85, 1.6], [0.7, 2.4], [0.45, 3.4]]) for (const da of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, 3.14]) {
+    const x = tx + Math.cos(ang + da) * r * dr, z = tz + Math.sin(ang + da) * r * dr, y = h * dh;
+    if (!occluded(city, x, y, z, tx, 1.5, tz)) return { x, y, z };
+  }
+  return { x: tx + 2, y: 60, z: tz + 2 };
 }

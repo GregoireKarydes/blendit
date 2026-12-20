@@ -22,7 +22,7 @@ export const CFG = {
   CONTRACT_MULT: 2,
   TARGET_MARKER_RANGE: 25,
   PLAYER_KILL_PTS: 30, // éliminer un autre Voyou (il sort du jeu et devient indic)
-  SHARED_TARGET: 0.5, // probabilité de recevoir la même cible qu'un autre Voyou
+  SHARED_TARGET: 0.45, TARGET_NEAR_RIVAL: 0.5, // probabilité de recevoir la même cible qu'un autre Voyou
 
   // Chasseur
   CLUE_EVERY: 30,
@@ -30,7 +30,7 @@ export const CFG = {
   ARREST_REGEN: 120,
   ARRESTS_MAX: 3,
   INNOCENT_PENALTY: 20,
-  CAMERAS: 4,
+  CAMERAS: 3,
   CAMERA_RADIUS: 30,
   CHECKPOINTS: 2,
   CHECKPOINT_RADIUS: 5,
@@ -42,7 +42,7 @@ export const CFG = {
   INDIC_PING_RADIUS: 40,
   POOP_EVERY: 20, POOP_RANGE: 30, POOP_MARK: 10, // le pigeon indic marque quelqu'un pour le Chasseur
   VOICE_RANGE: 40, // m : au-delà, on n'entend plus un autre Voyou
-  TWO_HUNTERS: 8, ASK_EVERY: 15, ASK_MEMORY: 45, BINO_EVERY: 40, BINO_RADIUS: 35, BINO_TIME: 5,
+  TWO_HUNTERS: 8, ASK_EVERY: 15, ASK_MEMORY: 45, BINO_EVERY: 25, BINO_RADIUS: 30, BINO_TIME: 6,
   RESPAWN: 60, // un Voyou éliminé par un rival revient en jeu après 60 s avec la moitié de ses points
   BOUNTY_LEAD: 30, BOUNTY: 30, // prime sur le meneur quand il a 30 points d'avance
   LEADER_DENOUNCE: 0.34, TOOLATE_BONUS: 2,
@@ -64,8 +64,8 @@ export const CFG = {
   KIDNAP_NOISE: 14,
   // Temps de recharge (s) de chaque action de meurtre, cohérent avec sa préparation
   COOLDOWNS: { couteau: 8, ecraser: 3, pousser: 10, kidnap: 20, bombe: 45, incendie: 25 },
-  BOMB_TIMER: 10, BOMB_RADIUS: 7.5, BOMB_DRIVER_PENALTY: 10,
-  BURN_TIME: 6, PUSH_RANGE: 2.4, PUSH_WATER: 5, ACT_RANGE: 3.4,
+  BOMB_TIMER: 10, STICKY_TIMER: 6, // bombe collée sur une personne : elle continue de marcher… puis BOUM BOMB_RADIUS: 7.5, BOMB_DRIVER_PENALTY: 10,
+  BURN_TIME: 6, PUSH_RANGE: 2.4, PUSH_WATER: 8, ACT_RANGE: 3.4,
 
   // Se cacher dans une maison : vide = caché, mais le propriétaire peut rentrer ; plus on reste, plus c'est risqué
   HOUSE_OCCUPIED: 0.45, HOUSE_RANGE: 2.6,
@@ -93,10 +93,10 @@ export const CFG = {
   // Portées des actions (m)
   KNIFE_RANGE: 2.0,
   KIDNAP_RANGE: 2.4,
-  KIDNAP_CAR_RANGE: 7,
+  KIDNAP_CAR_RANGE: 16, // la voiture libre la plus proche « arrive » : plus besoin de la préparer
   ENTER_CAR_RANGE: 3.4,
-  RUNOVER_RANGE: 2.6,
-  RUNOVER_SPEED: 6,
+  RUNOVER_RANGE: 3.4,
+  RUNOVER_SPEED: 5,
 
   // Feux : vert est-ouest 5 s, orange 1 s, vert nord-sud 5 s, orange 1 s
   LIGHT_CYCLE: 12,

@@ -33,7 +33,7 @@ Le contenu du jeu est riche, mais le duel reste simple à lire : chaque camp a t
 |---|---|---|---|
 | Voyou | 3 à 10 (1 en entraînement) | Être le dernier en liberté | Caméra rapprochée, à la 3e personne |
 | Chasseur | 1 (2 à partir de 8 joueurs, qui partagent leurs outils) | Arrêter les Voyous avant la fin | Vue de dessus uniquement, façon SimCity |
-| Pigeon indic | Voyous arrêtés ou éliminés | Aider le Chasseur… ou lui mentir | Vole au-dessus de la ville (tout le monde le voit) et lâche des fientes : la personne touchée est surlignée 10 s chez le Chasseur |
+| Policier recrue | Voyous arrêtés (et ceux éliminés en fin de partie) | Rejoindre la police et attraper les autres | Vue du Chasseur, mêmes outils et arrestations partagées : plus la partie avance, plus la police est nombreuse |
 
 Le jeu est en **chacun pour soi** : aucun Voyou n'a d'allié, sauf alliance d'un soir (voir 02).
 
