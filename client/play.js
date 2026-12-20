@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CFG, MODE } from '/shared/config.js';
 import * as A from './audio.js';
 import * as V from './voice.js';
-import { occluded, clearOrbit, lights, generateCity, npcPos, walkBlocked, stepCar, isWater, ambianceText } from '/shared/city.js';
+import { carBlocked, occluded, clearOrbit, lights, generateCity, npcPos, walkBlocked, stepCar, isWater, ambianceText } from '/shared/city.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -14,7 +14,7 @@ const angLerp = (a, b, k) => { const d = ((b - a + Math.PI) % (2 * Math.PI) + 2 
 const SFX = { couteau: ['PAF !', 'SHLAK !', 'TCHAK !'], ecraser: ['SPLAT !', 'POUET !', 'CRÊPE !'], pousser: ['PLOUF !', 'SPLASH !'], plongeon: ['PLOUF !', 'GLOU GLOU !'], bombe: ['BOUM !', 'KABOUM !'] };
 const sfx = (k) => { const l = SFX[k] || ['PAF !']; return l[Math.floor(Math.random() * l.length)]; };
 const ZONE = 16; // à moins de 16 m, on sait seulement que la cible est dans la zone
-const METH = { couteau: 'Couteau', pousser: 'Pousser à l’eau', ecraser: 'Écraser en voiture', bombe: 'Bombe à retardement' };
+const METH = { couteau: 'Couteau', pousser: 'Pousser à l’eau', ecraser: 'Pousser sur la route', bombe: 'Bombe à retardement' };
 // outils : touche, nom, recharge (clé côté serveur)
 const TOOLS = {
   voyou: [], // plus d'outils permanents : on ramasse des objets par terre (F les utilise)
@@ -134,6 +134,10 @@ export class Play {
         break;
       case 'boom': A.play('boom', m.x, m.z, 1.2); w.explosion(m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: sfx('bombe'), until: this.t + 2, t0: this.t, bg: '#FF9F1C', big: true, comic: true }); break;
       case 'splash': w.splash(m.x, m.z); break;
+      case 'miss': A.play('bad'); this.flash(`Raté : innocent. Menottes indisponibles ${m.left} s (personne ne le sait)`, 'bad'); break;
+      case 'scene': if (this.cop) setTimeout(() => { // photo de la scène, gardée à droite de l'écran
+          try { const img = w.photo(m.x, m.z); (this.scenes = this.scenes || []).unshift({ img, t: this.t, w: m.w, found: m.found, x: m.x, z: m.z }); this.scenes = this.scenes.slice(0, 3); A.play('click'); } catch (e) { console.error(e); } }, m.found ? 50 : 350);
+        break;
       case 'discover': w.unslump(m.npc); A.play('gasp', m.x, m.z); A.play('ghost', m.x, m.z, 0.8);
         this.pops.push({ x: m.x, z: m.z, text: 'UN MORT !!!', until: this.t + 2.4, t0: this.t, bg: '#FFF6E6', big: true, comic: true }); this.addFeed('Un passant découvre un corps', 'alert'); break;
       case 'frisk': A.play('bad', m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: ['HÉ ! LÂCHEZ-MOI !', 'J’AI RIEN FAIT !', 'MAIS ÇA VA PAS ?!'][Math.floor(Math.random() * 3)], until: this.t + 2, t0: this.t, bg: '#FFF6E6', big: true, comic: true }); break;
@@ -187,10 +191,10 @@ export class Play {
     const row = (k, t) => `<div class="hk"><span class="keys">${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`;
     const common = [row('Z Q S D', 'Marcher'), row('Maj', 'Courir (rapide, mais ça se voit)'), row('R', 'Faire le passant : vitrine, téléphone, lacets'), row('Tab', 'Cette aide')];
     const extra = `<div class="mut small">Autres : 1 à 6 gestes · H siffler/klaxonner · V micro · M son</div>`;
-    const voyou = [row('E', 'Agir sur la personne ou la voiture devant toi : un coup sec pour tuer, puis file ! (sans témoin : ×1,5, le corps n’est découvert que plus tard). Aussi : clic gauche'), row('F', 'Utiliser ton objet ramassé : fumigène, déguisement, ou bombe à coller sur quelqu’un. Aussi : clic droit'), ...common];
-    const police = [row('E', `Maintenir ${MODE.FRISK_HOLD} s pour fouiller la personne devant toi. Voyou : arrêté. Innocent : tu perds ${MODE.FRISK_STUN} s. Aussi : clic gauche`), ...common];
+    const voyou = [row('E', 'Tuer la personne devant toi, d’un coup sec. La façon dépend de l’endroit : pousser à l’eau, pousser sur la route, coller ta bombe, sinon couteau. Sans témoin : ×1,5 et le corps n’est découvert que plus tard. Aussi : clic gauche'), row('F', 'Utiliser ton objet ramassé : fumigène ou déguisement. Aussi : clic droit'), ...common];
+    const police = [row('E', `Arrêter la personne devant toi (clic gauche aussi). Voyou : tu lui prends la moitié de ses points (au moins ${MODE.ARREST_MIN}). Tu n’as aucun objet. Innocent : tes menottes sont bloquées ${MODE.MISS_LOCK} s, sans que personne ne le sache`), ...common];
     const tips = this.cop
-      ? ['Tu ressembles à un passant : les Voyous ne savent pas qui tu es… mais ils peuvent te tuer.', 'Toi seul sais exactement qui est la CIBLE : les Voyous n’ont que des indices. Reste près d’elle et observe qui la cherche.', 'Celui qui court, sort de la foule ou fonce vers la cible est suspect.', 'Une erreur coûte cher : bavure = −10 points et bloqué 5 s.']
+      ? ['Tu ressembles à un passant : les Voyous ne savent pas qui tu es… mais ils peuvent te tuer.', 'Toi seul sais exactement qui est la CIBLE : les Voyous n’ont que des indices. Reste près d’elle et observe qui la cherche.', 'À droite : les photos des 3 dernières scènes de crime. Compare les têtes avec la foule !', 'Celui qui court, sort de la foule ou fonce vers la cible est suspect.', 'Une erreur coûte cher : bavure = −10 points et bloqué 5 s.']
       : ['Tous les Voyous visent la même CIBLE. La boussole t’y mène, mais une fois dans la zone, à toi de la reconnaître grâce aux indices.', 'Tuer un innocent ne rapporte rien. Un coup sec, puis file avant qu’on découvre le corps !', 'Certains passants courent ou font demi-tour sans raison : la police ne peut pas se fier qu’à ça.', `Méthode bonus ×${MODE.FAVORED_MULT} affichée en haut. Caisses rouges = bombes à ramasser.`, 'Tu peux tuer les autres Voyous et les policiers infiltrés : +30. Mais un passant innocent : 0.', 'Mourir ou se faire arrêter = retour en jeu 8 s plus tard avec la moitié de tes points.', 'Après un meurtre, la foule détale : profites-en pour courir sans te faire remarquer.'];
     const S = this.snap;
     const rank = S ? `<div class="help-s">CLASSEMENT</div>${S.scores.map((x, i) => `<div class="rk ${x[2] ? 'out' : ''}"><span>${i + 1}. ${esc(x[0])}${x[3] ? ' <i>(police)</i>' : ''}</span><b>${x[1]}</b></div>`).join('')}` : '';
@@ -206,7 +210,7 @@ export class Play {
     if (this.t < 0 || (this.downUntil > 0 && this.downUntil > this.t)) return;
     if (k === 'KeyE' || (k === 'Space' && this.mode === 'car')) this.doMain('KeyE');
     const tool = TOOLS[this.role].find((x) => x.code === k); if (tool && this.mode === 'foot') this.send({ type: 'tool', tool: tool.tool });
-    if (k === 'KeyF' && this.mode === 'foot') { const it = this.snap?.me?.item; if (it === 'fumi') this.send({ type: 'tool', tool: 'smoke' }); else if (it === 'tenue') this.send({ type: 'tool', tool: 'outfit' }); else if (it === 'bombe') { if (this.main?.a === 'kill') this.doMain('KeyF', true); else this.flash('Approche-toi de quelqu’un, puis F pour coller la bombe', 'info'); } else this.flash('Tu n’as rien : ramasse un objet par terre (cercle jaune)', 'info'); }
+    if (k === 'KeyF' && this.mode === 'foot') { const it = this.snap?.me?.item; if (it === 'fumi') this.send({ type: 'tool', tool: 'smoke' }); else if (it === 'tenue') this.send({ type: 'tool', tool: 'outfit' }); else if (it === 'bombe') this.flash('La bombe se colle avec E, sur quelqu’un', 'info'); else this.flash('Tu n’as rien : ramasse un objet par terre (cercle jaune)', 'info'); }
     if (k === 'KeyH') this.send({ type: 'act', a: 'honk' });
     if (k === 'KeyR' && this.mode === 'foot') this.routine();
     const G = { Digit1: 'phone', Digit2: 'look', Digit3: 'shoe', Digit4: 'dance', Digit5: 'wave', Digit6: 'sit' }[k]; if (G && this.mode === 'foot') this.ges = this.ges === G ? null : G;
@@ -223,6 +227,7 @@ export class Play {
     const a = this.main; if (!a || a.off) return;
     if (a.a === 'exit') return this.send({ type: 'act', a: this.car && Math.abs(this.car.speed) > 3 ? 'jump' : 'exit' });
     if (a.a === 'enter') return this.send({ type: 'act', a: 'enter', carId: a.carId, x: this.x, z: this.z });
+    if (a.a === 'arrest') return this.send({ type: 'act', a: 'arrest', x: this.x, z: this.z, tx: this.aim?.x, tz: this.aim?.z });
     if (a.a === 'kill') { this.lunge = this.t; return this.send({ type: 'act', a: 'kill', useItem, x: this.x, z: this.z, tx: this.aim?.x, tz: this.aim?.z }); } // un coup sec, puis on file
     this.holdE = { t0: this.t, a: a.a, key, useItem, need: a.a === 'arrest' ? MODE.FRISK_HOLD : MODE.HOLD, aim: this.aim ? { ...this.aim } : null };
     this.send({ type: 'act', a: 'aim' });
@@ -388,16 +393,17 @@ export class Play {
     for (const c of this.world.charPos) if (c.kind === 'npc' || c.kind === 'aid') { if (tq && c.kind === 'npc' && c.id === this.contract.target) continue; consider(c.x, c.z, { target: false, decoy: typeof c.id === 'string' }); }
     this.aim = v;
     if (v && v.decoy) v.target = true; // un leurre ressemble à la cible
-    if (v && this.cop) this.main = { a: 'arrest', label: v.target ? 'C’est la cible ! (ne la fouille pas)' : 'Fouiller (maintenir)', sub: `Voyou : arrêté, +${MODE.ARREST_PTS} · innocent : il râle, tu perds ${MODE.FRISK_STUN} s`, off: v.target || cd.arrest > 0 };
+    if (v && this.cop) this.main = { a: 'arrest', label: v.target ? 'C’est la cible ! (ne l’arrête pas)' : cd.arrest > 0 ? `Menottes indisponibles (${Math.ceil(cd.arrest)} s)` : 'Arrêter', sub: `Voyou : tu lui prends la moitié de ses points · innocent : menottes bloquées ${MODE.MISS_LOCK} s`, off: v.target || cd.arrest > 0 };
     else if (v) {
       const water = (() => { for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; for (const d of [MODE.PUSH_WATER * 0.5, MODE.PUSH_WATER]) if (isWater(this.city, v.x + Math.cos(a) * d, v.z + Math.sin(a) * d)) return true; } return false; })();
-      const meth = water ? 'pousser' : 'couteau', m = MODE.KILL[meth], fav = this.contract?.method === meth;
-      const lbl = { pousser: 'Pousser à l’eau', couteau: 'Poignarder' }[meth];
+      const road = !water && (() => { for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; for (const d of [2.2, 3.4]) { const X = v.x + Math.cos(a) * d, Z = v.z + Math.sin(a) * d; if (!carBlocked(this.city, X, Z) && !isWater(this.city, X, Z)) return true; } } return false; })();
+      const meth = S.me?.item === 'bombe' ? 'bombe' : water ? 'pousser' : road ? 'ecraser' : 'couteau', m = MODE.KILL[meth], fav = this.contract?.method === meth;
+      const lbl = { bombe: 'Coller la bombe', pousser: 'Pousser à l’eau', ecraser: 'Pousser sur la route', couteau: 'Poignarder' }[meth];
       this.main = { a: 'kill', label: lbl, sub: `Cible : ${m.pts * (fav ? MODE.FAVORED_MULT : 1)} pts${meth === 'couteau' ? ` (×${MODE.STEALTH_MULT} si personne ne voit)` : ''}${meth === 'bombe' ? ` · BOUM dans ${MODE.STICKY} s` : ''} · innocent : 0`, off: meth !== 'bombe' && cd[meth] > 0 };
     } else {
       this.holdE = null;
       const car = S.cars.filter((c) => c[5] === 0 && c[6] < 0 && !c[8]).map((c) => ({ c, d: Math.hypot(c[1] - this.x, c[2] - this.z) })).filter((o) => o.d < CFG.ENTER_CAR_RANGE).sort((a, b) => a.d - b.d)[0];
-      if (car) this.main = { a: 'enter', carId: car.c[0], label: 'Prendre la voiture', sub: this.cop ? '' : 'Pour écraser la cible (' + MODE.KILL.ecraser.pts + ' pts)' };
+      if (car && false) this.main = { a: 'enter', carId: car.c[0], label: 'Prendre la voiture', sub: this.cop ? '' : 'Pour écraser la cible (' + MODE.KILL.ecraser.pts + ' pts)' };
     }
   }
   labels(t, chars, tq) {
@@ -433,7 +439,7 @@ export class Play {
       <div class="banner" id="h-banner" hidden></div>
       <div class="rank2" id="h-rank"></div>
       <div class="count" id="h-count" hidden></div>
-      <div class="keybar" id="h-keys"></div><button class="help-btn2" id="h-helpbtn" title="Infos et commandes">Tab · infos</button>
+      <div class="keybar" id="h-keys"></div><div class="scenes" id="h-scenes"></div><button class="help-btn2" id="h-helpbtn" title="Infos et commandes">Tab · infos</button>
       <div class="help-ov" id="h-helpov" hidden></div>`;
     document.getElementById('h-helpbtn').onclick = () => this.toggleHelp();
     document.getElementById('h-helpov').onclick = () => this.toggleHelp(false);
@@ -466,8 +472,9 @@ export class Play {
     const stuck = this.stuckUntil > t ? `<div class="act off"><span class="key">!</span><div><b>Bloqué ${Math.ceil(this.stuckUntil - t)} s</b>${this.cop ? '' : (me.item === 'fumi' ? '<div class="small">F : fumigène pour te libérer</div>' : '')}</div></div>` : '';
     set('h-prompt', down ? '' : (stuck || (a ? `<div class="act ${a.off ? 'off' : ''}"><span class="key">${a.a === 'exit' ? 'E' : 'E'}</span><div><b>${esc(a.label)}</b>${a.sub ? `<div class="small">${esc(a.sub)}</div>` : ''}</div></div>` : '')) + (chips ? `<div class="chips">${chips}</div>` : ''));
     { const it = me.item, has = (x) => (x ? '' : ' off');
-      set('h-keys', this.cop ? `<span><kbd>E</kbd>Fouiller</span><span><kbd>R</kbd>Faire le passant</span><span><kbd>Maj</kbd>Courir</span>`
-        : `<span><kbd>E</kbd>Agir</span><span class="${has(it)}"><kbd>F</kbd>${it ? { bombe: 'Bombe', fumi: 'Fumigène', tenue: 'Déguisement' }[it] : 'Objet'}</span><span><kbd>R</kbd>Faire le passant</span><span><kbd>Maj</kbd>Courir</span>`); }
+      set('h-keys', this.cop ? `<span class="${(me.cd || {}).arrest > 0 ? 'off' : ''}"><kbd>E</kbd>Arrêter</span><span><kbd>R</kbd>Faire le passant</span><span><kbd>Maj</kbd>Courir</span>`
+        : `<span><kbd>E</kbd>Agir</span><span class="${has(it && it !== 'bombe')}"><kbd>F</kbd>${it === 'fumi' ? 'Fumigène' : it === 'tenue' ? 'Déguisement' : 'Objet'}</span>${it === 'bombe' ? '<span><kbd>E</kbd>Bombe prête</span>' : ''}<span><kbd>R</kbd>Faire le passant</span><span><kbd>Maj</kbd>Courir</span>`); }
+    if (this.cop) set('h-scenes', (this.scenes || []).map((c) => `<div class="scn"><img src="${c.img}"><div class="scn-t"><b>${c.found ? 'Corps découvert' : 'Meurtre'}</b> · il y a ${Math.round(t - c.t)} s<br>${c.found ? 'Personne n’a rien vu' : c.w ? `${c.w} témoin${c.w > 1 ? 's' : ''}` : 'Aucun témoin'}</div></div>`).join('') || '<div class="scn empty">Les photos des scènes de crime arriveront ici</div>');
     const sc = S.scores, myName = this.myName, top = sc.slice(0, 3), mineI = sc.findIndex((x) => x[0] === myName);
     const rows = top.map((x, i) => [i, x]); if (mineI > 2) rows.push([mineI, sc[mineI]]);
     set('h-rank', rows.map(([i, x]) => `<div class="r2 ${x[2] ? 'out' : ''} ${x[0] === myName ? 'me' : ''}"><span>${i + 1}. ${esc(x[0])}</span><b>${x[1]}</b></div>`).join(''));

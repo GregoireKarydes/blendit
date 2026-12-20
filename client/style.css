@@ -287,3 +287,15 @@ body:has(#hud.wasted) #view{filter:grayscale(1) contrast(1.1) brightness(.85)}
 .keybar span{display:flex;align-items:center;gap:6px;background:#170F55;border:3px solid var(--ink);border-radius:12px;padding:3px 10px 3px 4px;box-shadow:0 3px 0 var(--ink)}
 .keybar span.off{opacity:.45}
 .keybar kbd{background:var(--tape);color:var(--ink);border:2px solid var(--ink);border-radius:7px;padding:1px 7px;font:400 15px "Lilita One",system-ui,sans-serif}
+.scenes{position:absolute;right:12px;top:110px;display:flex;flex-direction:column;gap:10px;width:190px;pointer-events:none}
+.scn{background:#170F55;border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);overflow:hidden;transform:rotate(1.5deg)}
+.scn:nth-child(2){transform:rotate(-1.5deg)}
+.scn img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;filter:sepia(.25) contrast(1.05)}
+.scn-t{font-size:12px;padding:5px 8px;line-height:1.3}.scn-t b{color:var(--tape)}
+.scn.empty{font-size:12px;padding:10px;color:var(--mut);transform:none}
+.scenes{position:absolute;right:12px;top:110px;display:flex;flex-direction:column;gap:10px;width:190px;pointer-events:none}
+.scn{background:#170F55;border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);overflow:hidden;transform:rotate(1.5deg)}
+.scn:nth-child(2){transform:rotate(-1.5deg)}
+.scn img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;filter:sepia(.25) contrast(1.05)}
+.scn-t{font-size:12px;padding:5px 8px;line-height:1.3}.scn-t b{color:var(--tape)}
+.scn.empty{font-size:12px;padding:10px;color:var(--mut);transform:none}

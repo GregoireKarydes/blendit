@@ -43,11 +43,11 @@ step(MODE.DOWN + 0.3); ok(!b.down && last(2, (m) => m.type === 'respawn'), 'reto
 // 5. police : arrêter un Voyou, bavure sur un innocent
 step(2); tp(b, 400, 400); tp(c, 400.6, 400); tp(a, 450, 450); b.score = 30;
 g.message(3, { type: 'act', a: 'kill' });
-ok(b.down && c.score === MODE.ARREST_PTS && b.score === 15, 'arrestation : +25 pour la police, moitié des points pour le Voyou');
+ok(b.down && c.score === 15 && b.score === 15, 'arrestation : le policier prend la moitié des points du Voyou');
 step(2); n = alive((n) => n.id !== g.target?.id); q = npcPos(n, g.t); far(q); tp(c, q.x + 0.4, q.z); c.cd = {};
 g.message(3, { type: 'act', a: 'arrest' });
-ok(c.score === MODE.ARREST_PTS && c.stuck > g.t, 'fouille d’un innocent : pas de points perdus, mais bloqué');
-step(MODE.BAVURE_STUN + MODE.DOWN);
+ok(c.score === 15 && c.cd.arrest > g.t + MODE.MISS_LOCK - 1 && !box[1].some((m) => m.kind === 'miss'), 'arrestation ratée : menottes bloquées en secret');
+step(MODE.DOWN + 1);
 // 6. fumigène et changement de tenue ; la police n'a plus d'outils
 tp(a, 503, 500); a.cd = {}; a.stuck = g.t + 3; g.mark(a, 5);
 a.item = 'fumi'; g.message(1, { type: 'tool', tool: 'smoke' });

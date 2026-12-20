@@ -142,7 +142,7 @@ export class VoyouBot {
     let goal = null, strike = false;
     const c = p.contract;
     if (t < this.fleeUntil && this.fleeGoal) goal = this.fleeGoal;
-    else if (this.pettyAt < t && this.wantsPetty(t)) { const car = this.freeCarNear(p.x, p.z, 4); if (car) { this.petty = true; return this.act('enter', { carId: car.id }); } const far = this.freeCarNear(p.x, p.z, 25); if (far) goal = { x: far.x, z: far.z }; else this.pettyAt = t + rand(15, 30); }
+    else if (this.pettyAt < t && this.g.unlocked('enter') && this.wantsPetty(t)) { const car = this.freeCarNear(p.x, p.z, 4); if (car) { this.petty = true; return this.act('enter', { carId: car.id }); } const far = this.freeCarNear(p.x, p.z, 25); if (far) goal = { x: far.x, z: far.z }; else this.pettyAt = t + rand(15, 30); }
     else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t) && this.plan && this.plan.kind === 'getCar' && this.g.unlocked('kidnap') && (!this.burnPlan || this.g.unlocked('burn')) && !(p.cd.kidnap > t)) {
       // embuscade : repérer une voiture garée sur le chemin de la cible, l'attendre, et la mettre dans le coffre
       const P = this.plan, tgt = this.g.city.people[c.target];

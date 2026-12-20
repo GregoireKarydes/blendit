@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CFG } from '/shared/config.js';
-import { Kf, npcPos, lights, BANDS, rectPos, clearOrbit } from '/shared/city.js';
+import { Kf, npcPos, lights, BANDS, rectPos, clearOrbit, occluded } from '/shared/city.js';
 import { makeRng } from '/shared/rng.js';
 
 const { B, R, S } = CFG;
@@ -1133,6 +1133,22 @@ export class World {
       }
     }
     return hit;
+  }
+  // photo de la scène de crime (pour la police) : rendue hors écran, depuis un point de vue dégagé
+  photo(x, z) {
+    const W = 320, H = 200;
+    if (!this.photoRT) { this.photoRT = new THREE.WebGLRenderTarget(W, H); this.photoCam = new THREE.PerspectiveCamera(48, W / H, 0.5, 400); this.photoBuf = new Uint8Array(W * H * 4); }
+    let cp = null; const a0 = Math.random() * 6.28;
+    for (const [d, h] of [[9, 4.5], [8, 7], [6, 11]]) { for (let k = 0; k < 8 && !cp; k++) { const a = a0 + k * Math.PI / 4, c = { x: x + Math.cos(a) * d, y: h, z: z + Math.sin(a) * d }; if (!occluded(this.city, c.x, c.y, c.z, x, 1.5, z)) cp = c; } if (cp) break; }
+    cp = cp || { x: x + 3, y: 14, z: z + 3 };
+    this.photoCam.position.set(cp.x, cp.y, cp.z); this.photoCam.lookAt(x, 1.2, z);
+    const R = this.renderer, prev = R.getRenderTarget();
+    const hid = [...this.rings.map((r) => r.g), this.arrow, this.toolsGroup].filter(Boolean), vis = hid.map((o) => o.visible); hid.forEach((o) => (o.visible = false)); // une vraie photo : sans les repères de jeu
+    R.setRenderTarget(this.photoRT); R.render(this.scene, this.photoCam); hid.forEach((o, k) => (o.visible = vis[k])); R.readRenderTargetPixels(this.photoRT, 0, 0, W, H, this.photoBuf); R.setRenderTarget(prev);
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const ctx = c.getContext('2d'), img = ctx.createImageData(W, H);
+    for (let y = 0; y < H; y++) img.data.set(this.photoBuf.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4);
+    ctx.putImageData(img, 0, 0);
+    return c.toDataURL('image/jpeg', 0.8);
   }
   // cercle autour des pieds du joueur, avec une encoche qui pointe vers la cible
   setArrow(a, t) {
