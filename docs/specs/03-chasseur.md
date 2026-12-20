@@ -53,3 +53,16 @@ Le Chasseur dispose d'outils qu'il pose sur la carte. Leur nombre est limité, e
 - Tous les personnages se ressemblent vus d'en haut. Les Voyous ont des looks tirés du même catalogue que les passants : rien ne les distingue, sauf leur comportement.
 - Il voit le classement et les scores, mais pas qui est où.
 - Il voit le chrono de balance, les événements de la ville et le niveau de chaos.
+
+
+## Outils d'enquête
+
+| Outil | Effet | Recharge |
+|---|---|---|
+| Interroger | Clique sur un passant. S'il a été témoin d'un crime dans les 45 dernières secondes, il donne un signe distinctif du coupable. Sinon, il raconte n'importe quoi (« J'ai rien vu, je cherchais mon chat. ») | 15 s |
+| Jumelles | Clique sur une zone de 35 m : pendant 5 s, ceux qui courent ou pressent le pas sont surlignés | 40 s |
+| Fientes de pigeon | Les indics marquent quelqu'un (vrai suspect ou fausse piste) : il est surligné 10 s | 20 s par pigeon |
+
+## Deux Chasseurs
+
+À partir de 8 joueurs, deux Chasseurs font équipe : ils partagent les arrestations, les caméras, les contrôles et les indices, et se parlent au micro sans limite de distance.

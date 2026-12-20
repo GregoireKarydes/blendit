@@ -7,7 +7,7 @@ export const CFG = {
   PARKED_CARS: 44,
 
   // Partie
-  GAME_DURATION: 720,
+  GAME_DURATION: 480, // 8 min en 3 actes, puis la panique générale
   PRACTICE_DURATION: 300,
   MAX_PLAYERS: 11,
 
@@ -40,6 +40,12 @@ export const CFG = {
   // Indics
   INDIC_PING_EVERY: 60,
   INDIC_PING_RADIUS: 40,
+  POOP_EVERY: 20, POOP_RANGE: 30, POOP_MARK: 10, // le pigeon indic marque quelqu'un pour le Chasseur
+  VOICE_RANGE: 40, // m : au-delà, on n'entend plus un autre Voyou
+  TWO_HUNTERS: 8, ASK_EVERY: 15, ASK_MEMORY: 45, BINO_EVERY: 40, BINO_RADIUS: 35, BINO_TIME: 5,
+  RESPAWN: 60, // un Voyou éliminé par un rival revient en jeu après 60 s avec la moitié de ses points
+  BOUNTY_LEAD: 30, BOUNTY: 30, // prime sur le meneur quand il a 30 points d'avance
+  LEADER_DENOUNCE: 0.34, TOOLATE_BONUS: 2,
 
   // Chaleur
   HEAT_MAX: 5,
@@ -94,4 +100,16 @@ export const CFG = {
 
   // Feux : vert est-ouest 5 s, orange 1 s, vert nord-sud 5 s, orange 1 s
   LIGHT_CYCLE: 12,
+
+  // Actes : les façons de tuer se débloquent au fil de la partie, le chaos monte tout seul
+  ACT2: 0.3, ACT3: 0.6, // fraction de la durée
+  PANIC: 60, PANIC_MULT: 2, PANIC_CROWD: 0.9, // dernière minute : points doublés, la foule s'affole
+  UNLOCK: { knife: 1, ecraser: 1, enter: 1, honk: 1, push: 2, kidnap: 2, hide: 2, bomb: 3, burn: 3 },
 };
+
+export function actAt(t, duration) {
+  if (t >= duration - CFG.PANIC) return 4;
+  return t >= duration * CFG.ACT3 ? 3 : t >= duration * CFG.ACT2 ? 2 : 1;
+}
+export const ACT_NAMES = { 1: 'Acte 1 · Mise en jambes', 2: 'Acte 2 · Ça se corse', 3: 'Acte 3 · Le grand chaos', 4: 'PANIQUE GÉNÉRALE' };
+export const ACT_UNLOCKS = { 2: 'Débloqué : pousser à l’eau, kidnapper (plongeon) et se cacher dans les maisons', 3: 'Débloqué : voitures piégées et incendies', 4: 'Dernière minute : tous les points ×2 et la foule s’affole !' };

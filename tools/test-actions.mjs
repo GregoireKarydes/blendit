@@ -6,7 +6,7 @@ const { CFG } = await import('../shared/config.js');
 const msgs = []; const me = { id: 1, name: 'Greg', send: (m) => msgs.push(m) };
 const g = new Game({ players: [me], hunter: null, onEnd: () => {} }); clearInterval(g.timer);
 const step = (s) => { for (let k = 0; k < s * 20; k++) { now += 50; g.tick(); } };
-step(5);
+step(5); g.forceAct = 3; g.act = 3; // tout débloquer pour tester
 const p = g.players.get(1); const ok = (c, t) => console.log(c ? 'OK  ' : 'FAIL', t);
 const last = (f) => [...msgs].reverse().find(f);
 const teleport = (x, z) => { p.x = x; p.z = z; };

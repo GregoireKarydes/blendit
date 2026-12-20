@@ -28,9 +28,11 @@ Puis ouvrir <http://localhost:3000>, choisir un pseudo et **Créer une partie**.
 | Se déplacer | ZQSD / WASD / flèches | Glisser la carte, ZQSD, molette pour zoomer |
 | Courir (suspect !) | Maj | |
 | Actions (affichées à l'écran selon ce qui est à portée) | E, F, R, C : couteau, pousser à l'eau, kidnapper, voler, bombe, incendie, se cacher, sortir | Clic : sélectionner un personnage |
-| Outils | | Barre du bas : caméras, contrôles de police |
+| Outils | | Barre du bas : caméras, contrôles de police, interroger un témoin, jumelles |
 | Sauter de la voiture en marche | Espace | |
 | Klaxonner / siffler (tout le monde l'entend) | H | |
+| Gestes de passant (téléphoner, regarder autour, lacet) | 1, 2, 3 | |
+| Micro (chat vocal de proximité) | V | V |
 | Couper le son | M | M |
 | Aide (toutes les commandes) | Tab ou F1 | Tab ou F1 |
 
@@ -50,24 +52,15 @@ Puis ouvrir <http://localhost:3000>, choisir un pseudo et **Créer une partie**.
 
 ### Déployer en ligne
 
-N'importe quel hébergeur Node qui accepte les WebSockets convient (Render, Fly.io, Railway…) : commande de démarrage `npm start`, port fourni par la variable `PORT`. Un seul processus sert le jeu et les fichiers.
+Le jeu tient dans un seul processus Node (fichiers + WebSockets). Trois options prêtes à l'emploi :
 
-## Prototype visuel
+| Hébergeur | Comment | Coût |
+|---|---|---|
+| **Render** (le plus simple) | Sur render.com : *New +* > *Blueprint* > choisir ce dépôt. `render.yaml` fait le reste. Le lien ressemble à `https://blendit.onrender.com` | Gratuit (le serveur s'endort après 15 min sans joueur : la première connexion prend ~30 s) |
+| **Fly.io** | `fly launch --copy-config` puis `fly deploy` (`fly.toml`, serveur à Paris) | Quelques euros par mois au plus |
+| **Docker** | `docker build -t blendit . && docker run -p 8080:8080 blendit` | Ta machine |
 
-`demo.html` est un prototype visuel animé et autonome (survol de la ville, scène de contrat en boucle, vue du Chasseur). Il s'ouvre directement dans un navigateur et peut être publié sur GitHub Pages.
-
-## Organisation du code
-
-```
-shared/   config.js (équilibrage), rng.js, city.js (ville, passants, feux, collisions, voitures)
-server/   index.js (HTTP + WebSocket), room.js (salons), game.js (règles de la partie), bots.js (joueurs IA)
-client/   index.html, style.css, main.js (écrans), render.js (rendu 3D), play.js (contrôles et HUD)
-docs/     specs/ (spécifications complètes), maquette/, captures/
-```
-
-Les spécifications détaillées sont dans [`docs/specs/`](docs/specs/README.md).
-
-## Le concept
+Le chat vocal passe en pair à pair (WebRTC) : il demande le **https** (fourni par Render et Fly) et l'accord du micro dans le navigateur.
 
 ### Rôles
 

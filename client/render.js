@@ -102,7 +102,8 @@ const LOC = {
   hairCap: Tm(-0.06, 2.64, 0), hairLong: Tm(-0.42, 2.28, 0), hairBun: Tm(-0.4, 3.12, 0),
   brim: Tm(0, 3.02, 0), brimK: Tm(0, 3.02, 0), crown: Tm(0, 3.3, 0), crownK: Tm(0, 3.3, 0), band: Tm(0, 3.13, 0),
   capDome: Tm(0, 2.8, 0), visor: Tm(0.58, 2.84, 0), beanie: Tm(0, 2.72, 0), pom: Tm(0, 3.42, 0),
-  canopy: Tm(0.1, 4.25, 0.5), canopyK: Tm(0.1, 4.25, 0.5), handle: Tm(0.1, 3.3, 0.55), bag: Tm(0, 1.05, 0.8), pack: Tm(-0.8, 1.8, 0), shop: Tm(0.1, 1.0, 0.84),
+  tall: Tm(0, 3.5, 0), tallK: Tm(0, 3.5, 0), crownC: Tm(0, 3.12, 0), jewel: Tm(0.5, 3.12, 0), stache: Tm(0.53, 2.47, 0), mono: new THREE.Matrix4().makeRotationZ(Math.PI / 2).premultiply(Tm(0.55, 2.72, 0.22)),
+  phone: Tm(0.25, 2.62, 0.62), canopy: Tm(0.1, 4.25, 0.5), canopyK: Tm(0.1, 4.25, 0.5), handle: Tm(0.1, 3.3, 0.55), bag: Tm(0, 1.05, 0.8), pack: Tm(-0.8, 1.8, 0), shop: Tm(0.1, 1.0, 0.84),
 };
 const DLOC = { dogBody: Tm(0, 0.75, 0), dogK: Tm(0, 0.75, 0), dogHead: Tm(0.7, 1.15, 0), dogTail: Tm(-0.66, 1.05, 0) };
 const DOG = Object.keys(DLOC);
@@ -110,8 +111,10 @@ function partsFor(l) {
   const k = ['body', 'bodyK', 'head', 'headK'];
   if (l.out === 'trench') k.push('belt'); if (l.out === 'dress') k.push('skirt', 'skirtK'); if (l.out === 'hoodie') k.push('hood'); if (l.out === 'suit') k.push('tie', 'shirt');
   if (l.glasses) k.push('glass');
-  if (l.hat !== 'beanie') { if (l.hair !== 'bald') k.push('hairCap'); if (l.hair === 'long') k.push('hairLong'); if (l.hair === 'bun' && l.hat === 'none') k.push('hairBun'); }
+  if (l.hat !== 'beanie' && l.hat !== 'tophat') { if (l.hair !== 'bald') k.push('hairCap'); if (l.hair === 'long') k.push('hairLong'); if (l.hair === 'bun' && l.hat === 'none') k.push('hairBun'); }
   if (l.hat === 'fedora') k.push('brim', 'brimK', 'crown', 'crownK', 'band'); if (l.hat === 'cap') k.push('capDome', 'visor'); if (l.hat === 'beanie') k.push('beanie', 'pom');
+  if (l.hat === 'tophat') k.push('brim', 'brimK', 'tall', 'tallK'); if (l.hat === 'crown') k.push('crownC', 'jewel');
+  if (l.face === 'stache') k.push('stache'); if (l.face === 'monocle') k.push('mono');
   if (l.acc === 1) k.push('canopy', 'canopyK', 'handle'); if (l.acc === 2) k.push('bag'); if (l.acc === 3) k.push('pack'); if (l.acc === 4) k.push('shop');
   return k;
 }
@@ -222,7 +225,7 @@ export class World {
     }
     this.makeCrowd();
     this.buildEvents();
-    this.carMeshes.clear(); this.carFx = new Map();
+    this.carMeshes.clear(); this.carFx = new Map(); this.pigeons = new Map();
     this.toolsGroup = new THREE.Group(); G.add(this.toolsGroup); this.toolKey = '';
     this.makeWeather();
   }
@@ -761,6 +764,10 @@ export class World {
       legL: IM(new THREE.CapsuleGeometry(0.19, 0.4, 2, 6), W), legR: IM(new THREE.CapsuleGeometry(0.19, 0.4, 2, 6), W),
       canopy: IM(new THREE.CylinderGeometry(0.05, 1.35, 0.55, 8), W), canopyK: IM(new THREE.CylinderGeometry(0.15, 1.5, 0.72, 8), INK, false),
       handle: IM(new THREE.CylinderGeometry(0.05, 0.05, 1.7, 4), toon('#3E2C23'), false),
+      phone: IM(new THREE.BoxGeometry(0.16, 0.55, 0.3), toon('#1B1B1B'), false),
+      tall: IM(new THREE.CylinderGeometry(0.5, 0.5, 1.1, 12), W), tallK: IM(new THREE.CylinderGeometry(0.63, 0.63, 1.25, 12), INK, false),
+      crownC: IM(new THREE.CylinderGeometry(0.6, 0.5, 0.5, 8, 1, true), toon('#FFD23F'), false), jewel: IM(new THREE.OctahedronGeometry(0.14, 0), toon('#E63946'), false),
+      stache: IM(new THREE.BoxGeometry(0.16, 0.14, 0.6), toon('#3A2A1E'), false), mono: IM(new THREE.TorusGeometry(0.17, 0.04, 6, 14), toon('#FFD23F'), false),
       bag: IM(new THREE.BoxGeometry(0.75, 0.52, 0.22), toon('#6D4C41')), pack: IM(new THREE.BoxGeometry(0.5, 0.95, 0.85), W), shop: IM(new THREE.BoxGeometry(0.75, 0.8, 0.25), toon('#E9C46A')),
       dogBody: IM(new THREE.BoxGeometry(1.15, 0.55, 0.5), W), dogK: IM(new THREE.BoxGeometry(1.4, 0.8, 0.75), INK, false), dogHead: IM(new THREE.BoxGeometry(0.55, 0.5, 0.48), W), dogTail: IM(new THREE.BoxGeometry(0.42, 0.12, 0.12), W, false),
     };
@@ -777,7 +784,7 @@ export class World {
     s.look = l; s.parts = partsFor(l); s.wasHidden = true;
     const sc = (k, v) => I[k].setColorAt(i, c.set(v));
     sc('body', l.cOut); sc('skirt', l.cOut); sc('hood', l.cOut); sc('head', l.skin); sc('hairCap', l.cHair); sc('hairLong', l.cHair); sc('hairBun', l.cHair);
-    sc('brim', l.cHat); sc('crown', l.cHat); sc('band', BANDS[l.band] || '#FFFFFF'); sc('capDome', l.cHat); sc('visor', l.cHat); sc('beanie', l.cHat);
+    sc('brim', l.cHat); sc('crown', l.cHat); sc('tall', l.cHat); sc('band', BANDS[l.band] || '#FFFFFF'); sc('capDome', l.cHat); sc('visor', l.cHat); sc('beanie', l.cHat);
     sc('legL', l.legs); sc('legR', l.legs); sc('canopy', l.ucol); sc('pack', l.cPack); sc('dogBody', l.cDog); sc('dogHead', l.cDog); sc('dogTail', l.cDog);
     for (const k in I) if (I[k].instanceColor) I[k].instanceColor.needsUpdate = true;
   }
@@ -792,15 +799,17 @@ export class World {
     const q = new THREE.Quaternion(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
     const legM = (z, sw) => mL.makeTranslation(0, 0.95, z).multiply(mR.makeRotationZ(sw)).multiply(mT.makeTranslation(0, -0.42, 0));
     this.charPos.length = 0; let mkc = 0;
-    const write = (i, x, z, yaw, moving, speed, hidden, extraY = 0, roll = 0, squash = 1, pitch = 0) => {
+    const write = (i, x, z, yaw, moving, speed, hidden, extraY = 0, roll = 0, squash = 1, pitch = 0, ges = null) => {
       const s = this.slots[i];
-      if (hidden) { if (!s.wasHidden) { for (const k of [...s.parts, 'legL', 'legR', ...DOG]) I[k].setMatrixAt(i, ZERO); s.wasHidden = true; } return; }
+      if (hidden) { if (!s.wasHidden) { for (const k of [...s.parts, 'legL', 'legR', 'phone', ...DOG]) I[k].setMatrixAt(i, ZERO); s.wasHidden = true; } return; }
       s.wasHidden = false; s.x = x; s.z = z;
+      if (ges === 'look') yaw += Math.sin(t * 2.2 + i) * 0.9; else if (ges === 'shoe') { squash = 0.72; pitch = 0.35; extraY -= 0.25; }
       const l = s.look;
       if (moving) s.ph += dt * speed * 4.4; const bob = moving ? Math.abs(Math.sin(s.ph)) * 0.16 : 0, sw = moving ? Math.sin(s.ph) * 0.65 : 0, sq = moving ? Math.sin(s.ph * 2) * 0.035 : Math.sin(t * 2 + i) * 0.02;
       q.setFromAxisAngle(UP, yaw); pv.set(x, 0.3 + bob + extraY, z); sv.set(l.sc * l.sx * (squash < 1 ? 1.6 : 1), l.sc * l.sy * (1 + sq) * squash, l.sc * l.sx * (squash < 1 ? 1.6 : 1));
       mB.compose(pv, q, sv); if (roll) mB.multiply(m2.makeRotationZ(roll)); if (pitch) mB.multiply(m2.makeRotationX(pitch));
       for (const k of s.parts) I[k].setMatrixAt(i, m2.multiplyMatrices(mB, LOC[k]));
+      I.phone.setMatrixAt(i, ges === 'phone' ? m2.multiplyMatrices(mB, LOC.phone) : ZERO);
       I.legL.setMatrixAt(i, m2.multiplyMatrices(mB, legM(0.26, sw)));
       I.legR.setMatrixAt(i, m2.multiplyMatrices(mB, legM(-0.26, -sw)));
       if (l.acc === 5) {
@@ -825,13 +834,13 @@ export class World {
       const hidden = dead.has(p.id) || !!pos.hidden;
       const H = this.hops.get(p.id), hop = H && now - H < 0.9 ? Math.abs(Math.sin((now - H) / 0.45 * Math.PI)) * 1.1 : 0;
       const dance = p.dance && !hidden ? Math.abs(Math.sin(t * 7 + i)) * 0.35 : 0, perf = p.perf ? Math.abs(Math.sin(t * 5)) * 0.25 : 0;
-      write(i, pos.x, pos.z, pos.yaw + (p.dance ? Math.sin(t * 3 + i) * 0.5 : 0), pos.moving && t > 0, p.kind === 'jog' ? 3.4 : p.sp || 1.6, hidden, hop + dance + perf);
+      write(i, pos.x, pos.z, pos.yaw + (p.dance ? Math.sin(t * 3 + i) * 0.5 : 0), pos.moving && t > 0, p.kind === 'jog' ? 3.4 : p.sp || 1.6, hidden, hop + dance + perf, 0, 1, 0, pos.ges);
       if (!hidden) this.charPos.push({ kind: 'npc', id: p.id, x: pos.x, z: pos.z, look: p.look });
     }
     const seen = new Set();
     for (const c of chars) {
       const i = this.playerSlot(c.aid, c.look); if (i == null) continue; seen.add(c.aid);
-      write(i, c.x, c.z, c.yaw, c.moving, c.running ? 3.6 : 1.7, c.hidden, c.y || 0, c.roll || 0);
+      write(i, c.x, c.z, c.yaw, c.moving, c.running ? 3.6 : 1.7, c.hidden, c.y || 0, c.roll || 0, 1, 0, c.moving ? null : c.ges);
       if (!c.hidden && !c.self) this.charPos.push({ kind: 'aid', id: c.aid, x: c.x, z: c.z, look: c.look });
     }
     for (const [aid, i] of this.playerSlots) if (!seen.has(aid)) write(i, 0, 0, 0, false, 0, true);
@@ -975,6 +984,24 @@ export class World {
     if (this.arrow) this.arrow.visible = av;
     this.fog.near = f0; this.fog.far = f1;
     R.setScissorTest(false); R.setViewport(0, 0, c.width, c.height);
+  }
+  // pigeons des indics : ils volent au-dessus de la ville, tout le monde les voit
+  setPigeons(list, t) {
+    this.pigeons = this.pigeons || new Map(); const seen = new Set();
+    for (const [id, x, z] of list) {
+      let p = this.pigeons.get(id);
+      if (!p) { const g = new THREE.Group(); dmesh(new THREE.IcosahedronGeometry(0.9, 1).scale(1.3, 0.9, 0.9), null, '#8E9AAF', g, 0, 0, 0); dmesh(new THREE.IcosahedronGeometry(0.55, 1), null, '#6B7A8F', g, 1.1, 0.5, 0); dmesh(new THREE.ConeGeometry(0.18, 0.5, 6).rotateZ(-Math.PI / 2), null, '#FF9F1C', g, 1.75, 0.45, 0);
+        const wl = new THREE.Group(), wr = new THREE.Group(); wl.position.z = 0.6; wr.position.z = -0.6; g.add(wl, wr); dbox(1.2, 0.1, 1.8, '#E8EEF4', wl, 0, 0, 0.9); dbox(1.2, 0.1, 1.8, '#E8EEF4', wr, 0, 0, -0.9);
+        G.add(g); p = { g, wl, wr, x, z }; this.pigeons.set(id, p); }
+      seen.add(id); const k = 0.15; const yaw = Math.atan2(-(z - p.z), x - p.x); if (Math.hypot(x - p.x, z - p.z) > 0.2) p.g.rotation.y = yaw;
+      p.x += (x - p.x) * k; p.z += (z - p.z) * k; p.g.position.set(p.x, 16 + Math.sin(t * 2 + id) * 0.6, p.z);
+      const f = Math.sin(t * 14 + id) * 0.8; p.wl.rotation.x = f; p.wr.rotation.x = -f;
+    }
+    for (const [id, p] of this.pigeons) if (!seen.has(id)) { G.remove(p.g); this.pigeons.delete(id); }
+  }
+  poop(x, z) {
+    this.part(new THREE.SphereGeometry(0.35, 6, 4), '#FFFFFF', x, 15, z, [0, -2, 0], 0.75, { grav: 30 });
+    setTimeout(() => { const m = new THREE.Mesh(new THREE.CircleGeometry(0.9, 10).rotateX(-Math.PI / 2), basic('#FFFFFF')); m.position.set(x, 0.38, z); G.add(m); setTimeout(() => G.remove(m), 15000); }, 700);
   }
   // flèche au sol qui pointe vers la cible
   setArrow(a, t) {

@@ -47,6 +47,24 @@ Tout est synthétisé dans le navigateur (aucun fichier à télécharger), et co
 
 L'accueil est la ville elle-même : une ville tirée au hasard survolée par la caméra, avec des gags en boucle (PAF, BOUM, POUET POUET…) et la météo du soir affichée. Logo qui rebondit, accroches qui changent, gros bouton JOUER, pseudo au hasard, cartes des rôles, Gazette en bas de l'écran. Le salon et l'écran de fin s'affichent par-dessus la ville.
 
+## Se fondre dans la foule
+
+Les promeneurs s'arrêtent régulièrement : ils téléphonent, regardent autour d'eux ou refont leur lacet, puis repartent. Les gens qui font la queue ou attendent font pareil. Le Voyou a les **mêmes gestes** (touches 1, 2, 3) : s'arrêter près de sa cible en faisant semblant de téléphoner est la meilleure couverture. Les IA de bon niveau le font aussi.
+
+## Tenues à débloquer
+
+Chaque partie rapporte de l'expérience (10 + la moitié de son score, +25 en cas de victoire), gardée dans le navigateur. Elle débloque des tenues à choisir au salon : moustache, monocle (150 XP), haut-de-forme (300 XP), couronne (600 XP). Des passants portent aussi moustaches, monocles et hauts-de-forme : seule la couronne est unique… et donc très voyante. À chacun de choisir entre la frime et la discrétion.
+
+## Social
+
+- **Chat vocal de proximité** (bouton Micro au salon, touche V en jeu) : plein volume au salon et à la fin, entre Voyous selon la distance (40 m) pendant la partie, sans limite entre Chasseurs et pigeons. Le serveur calcule les volumes : personne ne peut s'en servir pour savoir qui est où, sauf en écoutant.
+- **Réactions** pendant le replay et à l'écran de fin : MDR, NOOON, GG, BRAVO, OUPS, PFFF montent en bulles chez tout le monde.
+- **Aide** : Tab ou F1 affiche les commandes et les astuces du rôle.
+
+## Effets
+
+Quand on remplit un contrat, la caméra fait un petit zoom et l'écran tremble. Quand on arrive trop tard, un son de vinyle rayé.
+
 ## Replay
 
 Le serveur enregistre la position des joueurs et des voitures volées deux fois par seconde, et note les moments forts (meurtres, explosions, alarmes, arrestations, bavures, noyades). À la fin, les 4 meilleurs moments sont rejoués dans la ville : caméra qui tourne autour de l'action, ralenti au moment clé, onomatopée, titre et commentaire moqueur. On peut passer le replay ou le revoir depuis l'écran de fin.

@@ -150,3 +150,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1d1835;color:var(--cr
 .hk{display:flex;gap:14px;align-items:center;padding:5px 0;border-bottom:1px solid #3a3466}.hk .keys{flex:none;min-width:150px;display:flex;gap:4px;flex-wrap:wrap}
 kbd{display:inline-block;min-width:30px;text-align:center;font:900 14px Nunito,system-ui,sans-serif;background:var(--cream);color:var(--ink);border:2px solid var(--ink);border-bottom-width:4px;border-radius:7px;padding:1px 7px}
 .help-tips{margin:10px 0;color:var(--cream)}.help-tips div{margin:4px 0}
+.act-name{font:400 15px "Lilita One",system-ui,sans-serif;color:var(--yellow);letter-spacing:.03em}
+#hud.panic::before{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 30px rgba(255,40,40,.55);animation:panic 1s ease-in-out infinite alternate}
+@keyframes panic{from{opacity:.4}to{opacity:1}}
+/* réactions, style, micro */
+.react-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.btn.react{min-height:36px;padding:4px 12px;font-family:"Lilita One",system-ui,sans-serif;font-weight:400}
+.replay-hud .rp-react{position:absolute;right:16px;bottom:16px;pointer-events:auto;margin:0}
+.reacts{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.rbub{position:absolute;bottom:-40px;background:var(--yellow);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:4px 12px;font:400 20px "Lilita One",system-ui,sans-serif;box-shadow:3px 3px 0 var(--ink);animation:rise 2.6s ease-out forwards}
+@keyframes rise{to{bottom:70%;opacity:0;transform:rotate(-8deg) scale(1.2)}}
+.style-row{align-items:center}.xp{min-width:150px}.xpbar{height:8px;border-radius:4px;background:#2E2A52;overflow:hidden;margin:3px 0}.xpbar i{display:block;height:100%;background:var(--yellow)}

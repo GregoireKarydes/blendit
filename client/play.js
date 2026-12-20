@@ -1,7 +1,8 @@
 // Une partie côté client : contrôles et HUD du Voyou, du Chasseur et des indics.
 import * as THREE from 'three';
-import { CFG } from '/shared/config.js';
+import { CFG, actAt, ACT_NAMES } from '/shared/config.js';
 import * as A from './audio.js';
+import * as V from './voice.js';
 import { generateCity, npcPos, walkBlocked, stepCar, traitText, traitKey, isWater, ambianceText } from '/shared/city.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -20,6 +21,7 @@ export class Play {
     this.world = world; this.send = send; this.hud = hud;
     this.city = generateCity(start.seed, { N: start.N }); world.build(this.city);
     this.news = []; this.hidden = null;
+    if (start.panicAt != null) this.city.warp.at = start.panicAt;
     this.role = start.role; this.practice = start.practice; this.duration = start.duration;
     this.looks = new Map(start.looks.map((l) => [l.aid, l.look]));
     this.me = start.me; // { aid, look, x, z } pour un Voyou
@@ -50,11 +52,12 @@ export class Play {
       const est = m.t - performance.now() / 1000;
       if (this.snap == null || Math.abs(est - this.offset) > 1) this.offset = est; else this.offset += (est - this.offset) * 0.05;
       this.snap = m; this.dead = new Set(m.dead);
+      if (m.vol) V.setVolumes(m.vol);
       if (m.me) this.hidden = m.me.hidden;
       for (const c of m.chars) {
         let r = this.remote.get(c[0]);
         if (!r) { r = { x: c[1], z: c[2], yaw: c[3], px: c[1], pz: c[2] }; this.remote.set(c[0], r); }
-        r.tx = c[1]; r.tz = c[2]; r.tyaw = c[3]; r.carId = c[4]; r.running = !!c[5]; r.seen = performance.now();
+        r.tx = c[1]; r.tz = c[2]; r.tyaw = c[3]; r.carId = c[4]; r.running = !!c[5]; r.ges = c[6] || null; r.seen = performance.now();
       }
       return;
     }
@@ -74,7 +77,15 @@ export class Play {
       if (m.contract) { this.flash(m.contract.rivals ? 'Course ! Un autre Voyou vise la même cible' : 'Nouveau contrat : suis la flèche « CIBLE »', 'info'); A.play('event'); }
       return;
     }
-    if (m.type === 'role') { this.role = m.role; this.mode = 'foot'; this.hidden = null; A.setEngine(false); this.world.setArrow(null); this.buildHud(); this.flash(m.killed ? 'Éliminé par un autre Voyou ! Tu deviens indic' : 'Arrêté ! Tu deviens indic : signale des zones au Chasseur', 'bad'); if (m.killed) A.play('trombone'); return; }
+    if (m.type === 'role') {
+      this.role = m.role; this.mode = 'foot'; this.hidden = null; this.car = null; this.carId = null; A.setEngine(false); this.world.setArrow(null);
+      this.respawnAt = m.respawnIn ? this.t + m.respawnIn : null;
+      if (m.role === 'indic') { this.hc = { x: this.x || this.hc.x, z: this.z || this.hc.z, h: 140 }; this.tool = 'poop'; }
+      this.buildHud();
+      if (m.respawn) { this.flash('De retour en ville ! (avec la moitié de tes points)', 'info'); A.play('fanfare'); }
+      else this.flash(m.killed ? 'Éliminé par un autre Voyou ! Tu deviens pigeon indic' + (m.respawnIn ? ` · retour en jeu dans ${m.respawnIn} s` : '') : 'Arrêté ! Tu deviens pigeon indic : vole et lâche des fientes sur les suspects', 'bad');
+      if (m.killed) A.play('trombone'); return;
+    }
     if (m.type === 'clue') { const l = this.clues.get(m.cid) || []; l.push(m.item); this.clues.set(m.cid, l); this.addFeed('Indice : ' + m.item.text, 'clue'); return; }
     if (m.type === 'clueDone') { this.clues.delete(m.cid); return; }
     if (m.type === 'news' && m.tv) this.showTV(m.tv, m.text);
@@ -83,13 +94,20 @@ export class Play {
     const w = this.world;
     switch (m.kind) {
       case 'feed': this.addFeed(m.text); break;
+      case 'poop': A.play('splat', m.x, m.z, 0.5); w.poop(m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: 'SPLOTCH !', until: this.t + 1.5, t0: this.t, bg: '#F4F1E8', big: true, comic: true }); break;
+      case 'answer': this.pops.push({ x: m.x, z: m.z, text: m.good ? 'Il a vu quelque chose !' : 'Rien vu…', until: this.t + 3, t0: this.t, bg: m.good ? '#3DDC97' : '#F4F1E8', big: true }); this.addFeed(m.text, m.good ? 'clue' : ''); if (m.good) this.flash(m.text, 'info'); A.play(m.good ? 'coin' : 'click'); break;
+      case 'bino': w.addRing(m.x, m.z, m.r, '#3DDC97', CFG.BINO_TIME, 0.08); this.addFeed(m.n ? `Jumelles : ${m.n} personne${m.n > 1 ? 's' : ''} presse${m.n > 1 ? 'nt' : ''} le pas` : 'Jumelles : rien de suspect', 'clue'); break;
+      case 'mark': (this.marks = this.marks || []).push({ kind: m.mk, id: m.id, until: this.t + m.until }); this.addFeed(m.text, 'clue'); A.play('news'); break;
+      case 'act': this.flash(m.name + (m.text ? ' — ' + m.text : ''), m.act === 4 ? 'bad' : 'info'); this.addFeed(m.text || m.name, 'clue'); A.play(m.act === 4 ? 'sting' : 'fanfare');
+        this.hud.classList.toggle('panic', m.act === 4); break;
       case 'pkill': A.play({ couteau: 'paf', ecraser: 'splat', pousser: 'plouf', bombe: 'boom' }[m.method] || 'paf', m.x, m.z); w.poof(m.x, m.z); setTimeout(() => { w.ghost(m.x, m.z); A.play('ghost', m.x, m.z); }, 400);
         this.pops.push({ x: m.x, z: m.z, text: 'RÈGLEMENT DE COMPTES !', until: this.t + 2.5, t0: this.t, bg: '#9B5DE5', big: true, comic: true }); this.addFeed(m.text, 'alert'); this.remote.delete(m.aid); break;
       case 'rival': this.flash(m.text, 'info'); A.play('sting'); break;
-      case 'tooLate': this.flash(m.rival ? 'TROP TARD !' : m.text, 'bad'); this.addFeed(m.text); A.play('toolate');
+      case 'tooLate': this.flash(m.rival ? 'TROP TARD !' : m.text, 'bad'); this.addFeed(m.text); A.play('scratch'); setTimeout(() => A.play('toolate'), 350);
         if (m.rival) this.pops.push({ x: m.x, z: m.z, text: 'TROP TARD !', until: this.t + 2.5, t0: this.t, bg: '#FF5A5F', big: true, comic: true }); break;
       case 'sound': A.play(m.s, m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: m.s === 'horn' ? 'POUET POUET !' : 'FIIIUUU !', until: this.t + 1.2, t0: this.t, bg: '#F4F1E8', big: true, comic: true }); break;
-      case 'points': A.play(m.pts > 0 ? (m.big ? 'bigcoin' : 'coin') : m.pts < 0 ? 'bad' : 'click'); this.pops.push({ x: m.x, z: m.z, text: (m.pts > 0 ? '+' + m.pts + ' · ' : m.pts < 0 ? m.pts + ' · ' : '') + m.label, until: this.t + 2.6, t0: this.t, big: m.big, bad: m.pts < 0 });
+      case 'points': if (m.big && m.pts > 0) { this.punch = 1; this.world.shake = Math.max(this.world.shake, 0.35); }
+        A.play(m.pts > 0 ? (m.big ? 'bigcoin' : 'coin') : m.pts < 0 ? 'bad' : 'click'); this.pops.push({ x: m.x, z: m.z, text: (m.pts > 0 ? '+' + m.pts + ' · ' : m.pts < 0 ? m.pts + ' · ' : '') + m.label, until: this.t + 2.6, t0: this.t, big: m.big, bad: m.pts < 0 });
         this.addFeed((m.pts ? (m.pts > 0 ? '+' : '') + m.pts + ' · ' : '') + m.label + (m.witnesses ? ` (${m.witnesses} témoin${m.witnesses > 1 ? 's' : ''})` : '')); break;
       case 'kill': {
         this.dead.add(m.npc); w.kill(m.npc, m.method, m.x, m.z);
@@ -169,8 +187,8 @@ export class Play {
   helpHtml() {
     const row = (k, t) => `<div class="hk"><span class="keys">${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`;
     const voyou = [row('Z Q S D', 'Marcher (ou les flèches)'), row('Maj', 'Courir : rapide mais suspect'), row('E F R C', 'Actions affichées en bas de l’écran (couteau, pousser, kidnapper, voler, bombe, incendie, se cacher, sortir)'),
-      row('Espace', 'Sauter de la voiture en marche'), row('H', 'Klaxonner (en voiture) ou siffler (à pied) : tout le monde l’entend'), row('M', 'Couper / remettre le son'), row('Tab', 'Afficher / cacher cette aide')];
-    const chasseur = [row('Glisser', 'Déplacer la vue (ou Z Q S D)'), row('Molette', 'Zoomer'), row('Clic', 'Sélectionner un personnage, puis Arrêter'), row('Barre du bas', 'Caméras et contrôles de police : clique puis pose sur la carte'), row('M', 'Couper / remettre le son'), row('Tab', 'Afficher / cacher cette aide')];
+      row('Espace', 'Sauter de la voiture en marche'), row('H', 'Klaxonner (en voiture) ou siffler (à pied) : tout le monde l’entend'), row('1 2 3', 'Gestes de passant : téléphoner, regarder autour, refaire son lacet (comme la foule)'), row('M', 'Couper / remettre le son'), row('V', 'Micro : les Voyous à moins de 40 m t’entendent'), row('Tab', 'Afficher / cacher cette aide')];
+    const chasseur = [row('Glisser', 'Déplacer la vue (ou Z Q S D)'), row('Molette', 'Zoomer'), row('Clic', 'Sélectionner un personnage, puis Arrêter'), row('Barre du bas', 'Caméras et contrôles de police : clique puis pose sur la carte'), row('Interroger', 'Clique sur un passant qui a vu un crime : il donne un signe du coupable'), row('Jumelles', 'Surligne ceux qui pressent le pas dans une zone'), row('M', 'Couper / remettre le son'), row('Tab', 'Afficher / cacher cette aide')];
     const tips = this.role === 'voyou'
       ? ['Ta cible a un panneau rouge « CIBLE » au-dessus de la tête.', 'Tuer un passant qui n’est pas ta cible : 0 point, mais ça fait diversion.', 'Un autre Voyou vise peut-être la même cible… et il peut te tuer aussi.', 'Le plus sage est balancé au Chasseur toutes les 90 s : marque des points !', 'Maison vide = cachette. Plus tu restes, plus le proprio risque de rentrer.']
       : this.role === 'chasseur' ? ['Les cercles rouges sont les alertes des témoins.', 'Les indices réduisent les victimes possibles (marquées en jaune).', 'Le Boss te donne une zone et un signe distinctif toutes les 90 s.', 'Arrêter un innocent bloque tes outils 20 s.']
@@ -180,15 +198,24 @@ export class Play {
   keyDown(k) {
     if (k === 'Tab' || k === 'F1') { this.toggleHelp(); return; }
     if (k === 'KeyM') { A.setMuted(!A.isMuted()); this.renderMute?.(); }
+    if (k === 'KeyV') { V.setMic(!V.voiceOn()).then(() => this.flash(V.voiceOn() ? 'Micro allumé : les Voyous proches t’entendent' : 'Micro coupé', 'info')); }
     if (this.role !== 'voyou' || this.t < 0) return;
     const i = CODES.indexOf(k); if (i >= 0) this.doAct(i);
     if (k === 'KeyH') this.send({ type: 'act', a: 'honk' });
+    // gestes de passant : on s'arrête et on fait comme tout le monde
+    const G = { Digit1: 'phone', Digit2: 'look', Digit3: 'shoe' }[k]; if (G && this.mode === 'foot') this.ges = this.ges === G ? null : G;
     if (k === 'Space' && this.mode === 'car') this.send({ type: 'act', a: Math.abs(this.car.speed) > 3 ? 'jump' : 'exit' });
   }
   doAct(i) { const a = this.actions?.[i]; if (a && !a.off) this.send({ type: 'act', a: a.a, carId: a.carId, house: a.house, x: this.x, z: this.z }); }
   click(x, y) {
     const w = this.world;
-    if (this.role === 'indic') { if (this.tool === 'ping') { const p = w.groundAt(x, y); if (p) { this.send({ type: 'ping', x: p.x, z: p.z }); this.tool = 'select'; this.renderTools(); } } return; }
+    if (this.role === 'indic') {
+      if (this.tool === 'ping') { const p = w.groundAt(x, y); if (p) { this.send({ type: 'ping', x: p.x, z: p.z }); this.tool = 'poop'; this.renderTools(); } }
+      else { const c = w.pick(x, y); if (c) this.send({ type: 'poop', kind: c.kind, id: c.id }); }
+      return;
+    }
+    if (this.tool === 'ask') { const c = w.pick(x, y); if (c && c.kind === 'npc') { this.send({ type: 'ask', id: c.id }); this.tool = 'select'; this.renderTools(); } return; }
+    if (this.tool === 'bino') { const p = w.groundAt(x, y); if (p) this.send({ type: 'bino', x: p.x, z: p.z }); this.tool = 'select'; this.renderTools(); return; }
     if (this.tool === 'camera' || this.tool === 'checkpoint') { const p = w.groundAt(x, y); if (p) this.send({ type: 'tool', tool: this.tool, x: p.x, z: p.z }); this.tool = 'select'; this.renderTools(); return; }
     const c = w.pick(x, y); this.sel = c ? { kind: c.kind, id: c.id, look: c.look } : null; this.renderSel();
   }
@@ -212,11 +239,11 @@ export class Play {
       r.x = lerp(r.x, r.tx, k); r.z = lerp(r.z, r.tz, k); r.yaw = angLerp(r.yaw, r.tyaw, k);
       const moving = Math.hypot(r.tx - r.x, r.tz - r.z) > 0.05 || Math.hypot(r.x - r.px, r.z - r.pz) > 0.01;
       if (this.me && aid === this.me.aid) continue;
-      chars.push({ aid, look: this.looks.get(aid), x: r.x, z: r.z, yaw: r.yaw, moving, running: r.running, hidden: r.carId >= 0 });
+      chars.push({ aid, look: this.looks.get(aid), x: r.x, z: r.z, yaw: r.yaw, moving, running: r.running, hidden: r.carId >= 0, ges: r.ges });
     }
     if (this.role === 'voyou' && this.me) {
       const jt = t - this.jumpAnim, jumping = jt >= 0 && jt < 0.7;
-      chars.push({ aid: this.me.aid, look: this.me.look, x: this.x, z: this.z, yaw: this.yaw, moving: this.moving, running: this.running, hidden: this.mode === 'car' || !!this.hidden, self: true,
+      chars.push({ aid: this.me.aid, look: this.me.look, x: this.x, z: this.z, yaw: this.yaw, moving: this.moving, running: this.running, hidden: this.mode === 'car' || !!this.hidden, self: true, ges: this.ges,
         y: jumping ? Math.sin(jt / 0.7 * Math.PI) * 2.2 : 0, roll: jumping ? jt / 0.7 * Math.PI * 2 : 0 });
     }
     // voitures
@@ -227,6 +254,8 @@ export class Play {
       this.carRender = new Map(cars.map((c) => [c.id, c]));
       w.syncCars(cars, t, this.role === 'voyou' ? S.bombs : null);
       w.setTools(S.cams, S.cps, this.role !== 'voyou');
+      w.setPigeons(S.pigeons || [], t);
+      if (this.role === 'indic' && t - (this.lastPg || 0) > 0.2) { this.lastPg = t; this.send({ type: 'pigeon', x: this.hc.x, z: this.hc.z }); }
     }
     // repères
     let markerFn = null; const highlight = [];
@@ -239,6 +268,8 @@ export class Play {
       const aids = new Set(H?.marks || []);
       for (const c of chars) if (aids.has(c.aid) && !c.hidden) highlight.push({ x: c.x, z: c.z });
       if (this.sel) { const c = this.selPos(); if (c) highlight.push(c); else this.sel = null; }
+      this.marks = (this.marks || []).filter((k) => k.until > t);
+      if (this.role === 'chasseur') for (const k of this.marks) { const q = k.kind === 'npc' ? (this.dead.has(k.id) ? null : npcPos(this.city.people[k.id], t)) : (() => { const r = this.remote.get(k.id); return r && r.carId < 0 ? r : null; })(); if (q) highlight.push({ x: q.x, z: q.z }); }
     } else if (this.contract && !this.dead.has(this.contract.target)) {
       highlight.push(npcPos(this.city.people[this.contract.target], t));
     }
@@ -258,7 +289,8 @@ export class Play {
     if (this.role === 'voyou') {
       const fx = this.car ? this.car.x : this.x, fz = this.car ? this.car.z : this.z;
       focus = { x: fx, z: fz };
-      const off = this.car ? [0, 40, 22] : [0, 30, 13];
+      this.punch = Math.max(0, (this.punch || 0) - dt * 1.8);
+      const pz = 1 - 0.38 * Math.sin(Math.min(1, this.punch) * Math.PI / 2), off = (this.car ? [0, 40, 22] : [0, 30, 13]).map((v) => v * pz);
       this.camPos.lerp(new THREE.Vector3(fx + off[0], off[1], fz + off[2]), 1 - Math.exp(-dt * 5));
       this.camLook.lerp(new THREE.Vector3(fx, 1, fz), 1 - Math.exp(-dt * 6));
     } else {
@@ -313,12 +345,12 @@ export class Play {
         if (!walkBlocked(this.city, nx, nz)) { this.x = nx; this.z = nz; }
         else if (!walkBlocked(this.city, nx, this.z)) this.x = nx;
         else if (!walkBlocked(this.city, this.x, nz)) this.z = nz;
-        this.yaw = angLerp(this.yaw, Math.atan2(-dz, dx), Math.min(1, dt * 12)); this.moving = true;
+        this.yaw = angLerp(this.yaw, Math.atan2(-dz, dx), Math.min(1, dt * 12)); this.moving = true; this.ges = null;
       }
     }
     if (t - this.lastSend > 1 / 15) {
       this.lastSend = t;
-      this.send({ type: 'state', x: this.x, z: this.z, yaw: this.yaw, running: this.running && this.moving, car: this.car ? { x: this.car.x, z: this.car.z, yaw: this.car.yaw, speed: this.car.speed } : null });
+      this.send({ type: 'state', x: this.x, z: this.z, yaw: this.yaw, running: this.running && this.moving, g: this.mode === 'foot' ? this.ges : null, car: this.car ? { x: this.car.x, z: this.car.z, yaw: this.car.yaw, speed: this.car.speed } : null });
     }
     // actions possibles (4 au maximum : E, F, R, C)
     const acts = []; const S = this.snap;
@@ -354,7 +386,8 @@ export class Play {
       if (Math.abs(this.car.speed) > 3) acts.push({ a: 'jump', label: 'Sauter en marche', key: 'Espace' });
       this.hint = trunk ? 'Quelqu’un dans le coffre : fonce à l’eau et saute avant… ou gare-toi et mets le feu' : this.contract?.method === 'ecraser' ? 'Écrase ta cible à plus de 20 km/h' : null;
     }
-    this.actions = acts.slice(0, 4);
+    const act = actAt(Math.max(0, t), this.duration);
+    this.actions = acts.filter((x) => (CFG.UNLOCK[x.a] || 1) <= act).slice(0, 4);
   }
   labels(t, chars) {
     const L = [];
@@ -402,8 +435,9 @@ export class Play {
   renderTools() {
     const el = document.getElementById('h-tools'); if (!el) return;
     if (this.role === 'indic') {
-      el.innerHTML = `<span class="lbl2 yellow">TU ES INDIC</span><button class="btn ${this.tool === 'ping' ? 'on' : ''}" id="t-ping">Signaler une zone</button><span id="t-pingin" class="mut"></span>`;
-      document.getElementById('t-ping').onclick = () => { this.tool = this.tool === 'ping' ? 'select' : 'ping'; this.renderTools(); };
+      el.innerHTML = `<span class="lbl2 yellow">TU ES UN PIGEON INDIC</span><button class="btn ${this.tool !== 'ping' ? 'on' : ''}" id="t-poop">Fiente : clique sur quelqu’un</button><button class="btn ${this.tool === 'ping' ? 'on' : ''}" id="t-ping">Signaler une zone</button><span id="t-pingin" class="mut"></span>`;
+      document.getElementById('t-ping').onclick = () => { this.tool = this.tool === 'ping' ? 'poop' : 'ping'; this.renderTools(); };
+      document.getElementById('t-poop').onclick = () => { this.tool = 'poop'; this.renderTools(); };
       return;
     }
     const S = this.snap, cams = S?.cams.length || 0, cps = S?.cps.length || 0;
@@ -411,6 +445,8 @@ export class Play {
       <button class="btn ${this.tool === 'select' ? 'on' : ''}" data-t="select">Sélection</button>
       <button class="btn ${this.tool === 'camera' ? 'on' : ''}" data-t="camera">Caméra ${cams}/${CFG.CAMERAS}</button>
       <button class="btn ${this.tool === 'checkpoint' ? 'on' : ''}" data-t="checkpoint">Contrôle ${cps}/${CFG.CHECKPOINTS}</button>
+      <button class="btn ${this.tool === 'ask' ? 'on' : ''}" data-t="ask">Interroger</button>
+      <button class="btn ${this.tool === 'bino' ? 'on' : ''}" data-t="bino">Jumelles</button>
       <span class="mut" id="t-info"></span>`;
     el.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { this.tool = b.dataset.t; this.renderTools(); }));
     this.toolCount = cams + ',' + cps;
@@ -454,14 +490,14 @@ export class Play {
       }).join('');
       set('h-clues', `<div class="lbl2 yellow">ENQUÊTE</div>${items || '<div class="small mut">Un indice sur une victime arrive toutes les 30 s.</div>'}`);
       if (this.toolCount !== S.cams.length + ',' + S.cps.length) this.renderTools();
-      const info = $('t-info'); if (info) info.textContent = this.tool === 'camera' ? 'Clique sur la carte pour poser une caméra' : this.tool === 'checkpoint' ? 'Clique sur une rue pour poser un contrôle' : 'Clique sur un personnage pour le sélectionner';
+      const info = $('t-info'); if (info) info.textContent = this.tool === 'camera' ? 'Clique sur la carte pour poser une caméra' : this.tool === 'checkpoint' ? 'Clique sur une rue pour poser un contrôle' : this.tool === 'ask' ? 'Clique sur un passant près d’un crime : il a peut-être vu le coupable' : this.tool === 'bino' ? `Clique sur une zone : ceux qui pressent le pas seront surlignés ${CFG.BINO_TIME} s` : 'Clique sur un personnage pour le sélectionner';
     } else {
       set('h-title', '');
-      set('h-main', '<div class="small">Arrêté. Aide le Chasseur… ou mens-lui.</div>');
-      const pi = $('t-pingin'); if (pi) pi.textContent = S.pingIn > 0 ? 'Prochain signalement dans ' + Math.ceil(S.pingIn) + ' s' : 'Signalement prêt';
+      const pi = $('t-pingin'); if (pi) pi.textContent = (S.poopIn > 0 ? `Fiente dans ${Math.ceil(S.poopIn)} s` : 'Fiente prête') + ' · ' + (S.pingIn > 0 ? `signalement dans ${Math.ceil(S.pingIn)} s` : 'signalement prêt');
+      set('h-main', this.respawnAt ? `<div class="small">Éliminé par un rival. Retour en jeu dans <b>${Math.max(0, Math.ceil(this.respawnAt - t))} s</b>.</div>` : '<div class="small">Tu es un pigeon. Aide le Chasseur… ou mens-lui.</div>');
     }
-    set('h-timer', `<div class="mut small">${this.practice ? 'Entraînement · fin dans' : 'Fin de partie dans'} ${fmt(S.left)}</div>` + (S.denounceIn != null ? `<div class="mut small">Le Boss dénonce le plus sage dans</div><div class="num big2">${fmt(S.denounceIn)}</div>` : `<div class="num big2">${fmt(S.left)}</div>`) + this.rankMsg(S));
-    set('h-rank', `<div class="lbl2">CLASSEMENT</div>` + S.scores.map((s, i) => `<div class="rk ${s[2] ? 'out' : ''}"><span>${i + 1}. ${esc(s[0])}${s[2] ? ' <i>(arrêté)</i>' : ''}</span><b>${s[1]}</b></div>`).join(''));
+    set('h-timer', `<div class="act-name">${ACT_NAMES[actAt(Math.max(0, t), this.duration)]}</div><div class="mut small">${this.practice ? 'Entraînement · fin dans' : 'Fin de partie dans'} ${fmt(S.left)}</div>` + (S.denounceIn != null ? `<div class="mut small">Le Boss dénonce le plus sage dans</div><div class="num big2">${fmt(S.denounceIn)}</div>` : `<div class="num big2">${fmt(S.left)}</div>`) + this.rankMsg(S));
+    set('h-rank', `<div class="lbl2">CLASSEMENT</div>` + S.scores.map((s, i) => `<div class="rk ${s[2] ? 'out' : ''}"><span>${i + 1}. ${esc(s[0])}${s[2] ? ' <i>(hors jeu)</i>' : ''}${S.bounty === s[0] ? ' <span class="tag red">PRIME</span>' : ''}</span><b>${s[1]}</b></div>`).join(''));
     if (this.newsDirty) { this.newsDirty = false; const n = this.news[this.news.length - 1]; const el = $('h-news-txt'); if (el && n) { el.textContent = n.text; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } }
     if (this.feedDirty) { this.feedDirty = false; set('h-feed', this.feedItems.map((f) => `<div class="pan fi ${f.kind || ''}">${esc(f.text)}</div>`).join('')); }
     const b = $('h-banner');

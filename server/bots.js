@@ -115,6 +115,7 @@ export class VoyouBot {
     if (p.mode === 'car') return this.drive(dt, t);
     if (t < this.pauseUntil) return this.sendState(false);
     if (this.burnCar != null) { const car = this.g.cars[this.burnCar]; this.burnCar = null; if (car && Math.hypot(car.x - p.x, car.z - p.z) < CFG.ACT_RANGE) { this.pauseUntil = t + humanDelay(1); this.fleeUntil = t + rand(6, 10); this.fleeGoal = this.farPoint(); return this.act('burn', { carId: car.id }); } }
+    if (this.hideGoal && !this.g.unlocked('hide')) this.hideGoal = null;
     if (this.hideGoal) {
       const h = this.hideGoal;
       if (h.guest != null) this.hideGoal = null;
@@ -133,7 +134,7 @@ export class VoyouBot {
     const c = p.contract;
     if (t < this.fleeUntil && this.fleeGoal) goal = this.fleeGoal;
     else if (this.pettyAt < t && this.wantsPetty(t)) { const car = this.freeCarNear(p.x, p.z, 4); if (car) { this.petty = true; return this.act('enter', { carId: car.id }); } const far = this.freeCarNear(p.x, p.z, 25); if (far) goal = { x: far.x, z: far.z }; else this.pettyAt = t + rand(15, 30); }
-    else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t) && this.plan && this.plan.kind === 'getCar' && !(p.cd.kidnap > t)) {
+    else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t) && this.plan && this.plan.kind === 'getCar' && this.g.unlocked('kidnap') && (!this.burnPlan || this.g.unlocked('burn')) && !(p.cd.kidnap > t)) {
       // embuscade : repérer une voiture garée sur le chemin de la cible, l'attendre, et la mettre dans le coffre
       const P = this.plan, tgt = this.g.city.people[c.target];
       let car = P.carId != null ? this.g.cars[P.carId] : null;
@@ -150,7 +151,7 @@ export class VoyouBot {
         } else goal = { x: car.x, z: car.z };
       }
     }
-    else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t) && this.bombPlan && !(p.cd.bombe > t) && (t < this.bombGiveUp || (this.bombPlan = false))) {
+    else if (c && !this.g.dead.has(c.target) && !(this.thinkUntil > t) && this.bombPlan && this.g.unlocked('bomb') && !(p.cd.bombe > t) && (t < this.bombGiveUp || (this.bombPlan = false))) {
       // voiture piégée : repérer une voiture garée là où la cible passera dans une dizaine de secondes
       const fut = npcPos(this.g.city.people[c.target], t + CFG.BOMB_TIMER + 1);
       let car = this.bombCar != null ? this.g.cars[this.bombCar] : null;
@@ -169,7 +170,7 @@ export class VoyouBot {
         const r = this.g.free().find((o) => o !== p && o.mode === 'foot' && !o.hidden && o.contract && o.contract.target === c.target && Math.hypot(o.x - p.x, o.z - p.z) < CFG.KNIFE_RANGE + 0.5);
         if (r && chance(dt * { facile: 0.15, moyen: 0.4, fort: 0.9 }[this.lv])) { this.pauseUntil = t + humanDelay(0.6); return this.act('knife'); }
       }
-      if (d < CFG.PUSH_RANGE && (this.method === 'pousser' || chance(0.3)) && this.g.nearWater(tq.x, tq.z, CFG.PUSH_WATER) && !(p.cd.pousser > t) && this.witnesses(tq.x, tq.z, CFG.METHODS.pousser.noise, c.target) <= this.L.maxWit + 1) { this.pauseUntil = t + humanDelay(0.8); return this.act('push'); }
+      if (d < CFG.PUSH_RANGE && this.g.unlocked('push') && (this.method === 'pousser' || chance(0.3)) && this.g.nearWater(tq.x, tq.z, CFG.PUSH_WATER) && !(p.cd.pousser > t) && this.witnesses(tq.x, tq.z, CFG.METHODS.pousser.noise, c.target) <= this.L.maxWit + 1) { this.pauseUntil = t + humanDelay(0.8); return this.act('push'); }
       if (d < CFG.KNIFE_RANGE + (this.lv === 'facile' ? 0.6 : -0.2)) strike = this.tryStrike(t, tq, c);
       // viser là où la cible va être, comme un joueur qui lui coupe la route
       const ahead = d > 4 ? npcPos(this.g.city.people[c.target], t + Math.min(6, d / Math.max(1, this.speed))) : tq;
@@ -204,7 +205,7 @@ export class VoyouBot {
     const waited = t - this.waitSince;
     if (L.camAvoid && this.camNear(p.x, p.z) && waited < L.patience * 1.5) return false;
     const car = this.freeCarNear(p.x, p.z, CFG.KIDNAP_CAR_RANGE - 0.5);
-    const wantPlongeon = car && !(p.cd.kidnap > t) && (forceKidnap || (c.method === 'plongeon' || this.burnPlan ? chance(0.9) : chance(L.plongeonP * 0.5)));
+    const wantPlongeon = car && this.g.unlocked('kidnap') && !(p.cd.kidnap > t) && (forceKidnap || (c.method === 'plongeon' || this.burnPlan ? chance(0.9) : chance(L.plongeonP * 0.5)));
     const noise = wantPlongeon ? CFG.KIDNAP_NOISE : CFG.METHODS.couteau.noise;
     const w = this.witnesses(tq.x, tq.z, noise, c.target);
     const ok = w <= L.maxWit || (waited > L.patience && w <= L.maxWit + 2) || waited > L.patience * 2.5;
@@ -229,7 +230,9 @@ export class VoyouBot {
   }
   sendState(moving) {
     const p = this.p;
-    this.g.message(p.id, { type: 'state', x: p.x, z: p.z, yaw: p.yaw || 0, running: moving && this.running });
+    // à l'arrêt, un bot qui sait jouer fait comme les passants (téléphone, regard autour)
+    const g = moving || this.lv === 'facile' ? null : ['phone', 'look', 'phone', null][Math.floor(this.g.t / 9 + (p.id & 3)) & 3];
+    this.g.message(p.id, { type: 'state', x: p.x, z: p.z, yaw: p.yaw || 0, running: moving && this.running, g });
   }
   drive(dt, t) {
     const p = this.p, car = this.g.cars[p.carId]; if (!car || car.sinking) return;
@@ -287,6 +290,8 @@ export class HunterBot {
     const t = this.g.t;
     if (m.type === 'ev' && m.kind === 'alert') this.alerts.push({ ...m, t, seenAt: t + humanDelay(this.L.hReact) });
     if (m.type === 'ev' && m.kind === 'denounce') this.reveal = { ...m, t, act: chance(this.L.revealP), at: t + humanDelay(this.L.hReact) };
+    // une personne surlignée aux jumelles ou par un pigeon : on la regarde de près (pas toujours une bonne idée)
+    if (m.type === 'ev' && m.kind === 'mark' && m.mk === 'aid' && chance(this.lv === 'facile' ? 0.3 : 0.6)) { const o = this.g.free().find((x) => x.aid === m.id); if (o) this.alerts.push({ x: o.x, z: o.z, r: 4, t, seenAt: t + humanDelay(this.L.hReact), label: 'marque' }); }
   }
   // ce que l'œil voit : tous les personnages (passants et joueurs, sans savoir qui est qui) et leur façon de bouger
   observe(t) {
@@ -348,7 +353,11 @@ export class HunterBot {
       const cands = this.candidates(t).filter((c) => Math.hypot(c.x - a.x, c.z - a.z) < a.r);
       if (cands.length) return this.arrest(cands[Math.floor(Math.random() * cands.length)]);
     }
-    // 4) un bon chasseur déplace une caméra vers la dernière zone chaude
+    // 4) jumelles sur la dernière alerte, puis on interroge un témoin
+    const H2 = this.g.hunter;
+    if (this.lv !== 'facile' && this.alerts.length && t > (H2.binoT || 0) && chance(0.3)) { const a = this.alerts[this.alerts.length - 1]; this.g.message(this.p.id, { type: 'bino', x: a.x, z: a.z }); }
+    if (this.L.smart && this.alerts.length && t > (H2.askT || 0)) { const a = this.alerts[this.alerts.length - 1]; const n = this.candidates(t).find((c) => c.kind === 'npc' && Math.hypot(c.x - a.x, c.z - a.z) < 12); if (n) this.g.message(this.p.id, { type: 'ask', id: n.id }); }
+    // 5) un bon chasseur déplace une caméra vers la dernière zone chaude
     if (this.L.smart && this.alerts.length && t - this.lastCamMove > 45) {
       const a = this.alerts[this.alerts.length - 1]; this.lastCamMove = t;
       this.g.message(this.p.id, { type: 'tool', tool: 'camera', x: a.x + rand(-6, 6), z: a.z + rand(-6, 6) });

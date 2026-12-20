@@ -26,7 +26,8 @@ export class Replay {
     this.looks = new Map((end.looks || []).map((l) => [l.aid, l.look]));
     this.k = -1; this.stopped = false;
     A.setListener(() => ({ x: this.h?.x ?? 0, z: this.h?.z ?? 0, range: 300 })); A.music('tension');
-    el.innerHTML = `<div class="replay-hud"><div class="rp-bars"></div><div class="rp-badge">● REPLAY</div><div class="rp-title" id="rp-title"></div><div class="rp-joke" id="rp-joke"></div><button class="btn rp-skip" id="rp-skip">Passer</button></div>`;
+    el.innerHTML = `<div class="replay-hud"><div class="rp-bars"></div><div class="rp-badge">● REPLAY</div><div class="rp-title" id="rp-title"></div><div class="rp-joke" id="rp-joke"></div><button class="btn rp-skip" id="rp-skip">Passer</button><div class="react-row rp-react" id="rp-react"></div></div>`;
+    window.__reactButtons?.(el.querySelector('#rp-react'));
     el.querySelector('#rp-skip').onclick = () => this.finish();
     this.next();
     this.last = performance.now(); this.raf = requestAnimationFrame((n) => this.loop(n));

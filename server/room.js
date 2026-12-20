@@ -43,7 +43,8 @@ export class Room {
   broadcastLobby() {
     const players = this.order.map((id) => {
       const b = this.bots.get(id);
-      return b ? { id, name: b.name, bot: b.bot } : { id, name: this.clients.get(id).name, host: id === this.host, pref: this.prefs.get(id) || 'any' };
+      const c = this.clients.get(id);
+      return b ? { id, name: b.name, bot: b.bot } : { id, name: c.name, host: id === this.host, pref: this.prefs.get(id) || 'any', mic: !!c.mic, cosm: c.cosm || null };
     });
     for (const c of this.clients.values()) c.send({ type: 'lobby', code: this.code, isPublic: this.isPublic, players, you: c.id, host: this.host, state: this.state });
   }
@@ -55,6 +56,13 @@ export class Room {
     if (m.type === 'botLevel' && isHost) { const b = this.bots.get(Number(m.id)); if (b) { b.bot = LEVELS[(LEVELS.indexOf(b.bot) + 1) % 3]; this.broadcastLobby(); } return; }
     if (m.type === 'pref' && this.state === 'lobby') { this.prefs.set(c.id, ['any', 'voyou', 'chasseur'].includes(m.role) ? m.role : 'any'); return this.broadcastLobby(); }
     if (m.type === 'back' && this.state === 'lobby') return this.broadcastLobby();
+    // réactions pendant le replay et à l'écran de fin
+    if (m.type === 'react' && Date.now() - (c.reactT || 0) > 600 && ['MDR', 'NOOON', 'GG', 'BRAVO', 'OUPS', 'PFFF'].includes(m.r)) { c.reactT = Date.now(); for (const o of this.clients.values()) o.send({ type: 'react', r: m.r, name: c.name }); return; }
+    // tenue choisie (débloquée en jouant) et micro
+    if (m.type === 'cosm') { c.cosm = ['stache', 'monocle', 'tophat', 'crown'].includes(m.c) ? m.c : null; return this.broadcastLobby(); }
+    if (m.type === 'mic') { c.mic = !!m.on; return this.broadcastLobby(); }
+    // signalisation WebRTC pour le chat vocal (relayée telle quelle entre deux joueurs du salon)
+    if (m.type === 'rtc') { const o = this.clients.get(Number(m.to)); if (o && JSON.stringify(m.data || '').length < 20000) o.send({ type: 'rtc', from: c.id, data: m.data }); return; }
     if (this.game) this.game.message(c.id, m);
   }
   start() {
@@ -65,6 +73,8 @@ export class Room {
       const pool = wants.length ? wants : ids.filter((id) => this.prefs.get(id) !== 'voyou');
       const list = pool.length ? pool : ids;
       hunter = list[this.hunterTurn % list.length]; this.hunterTurn++;
+      // à partir de 8 joueurs, deux Chasseurs font équipe
+      if (ids.length >= CFG.TWO_HUNTERS) { const rest = (list.length > 1 ? list : ids).filter((id) => id !== hunter); hunter = [hunter, rest[this.hunterTurn % rest.length]]; this.hunterTurn++; }
     }
     this.state = 'game';
     this.game = new Game({

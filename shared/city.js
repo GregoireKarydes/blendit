@@ -34,12 +34,14 @@ const UMB_COLORS = ['#F15BB5', '#3A86FF', '#FFD23F', '#E63946'];
 
 export function randomLook(g) {
   const out = g.pick(['trench', 'trench', 'hoodie', 'suit', 'dress', 'tshirt', 'tshirt']);
-  const hat = out === 'trench' || out === 'suit' ? g.pick(['fedora', 'fedora', 'none', 'cap']) : g.pick(['none', 'none', 'cap', 'beanie']);
+  let hat = out === 'trench' || out === 'suit' ? g.pick(['fedora', 'fedora', 'none', 'cap']) : g.pick(['none', 'none', 'cap', 'beanie']);
+  if (g.r() < 0.03) hat = 'tophat'; // quelques passants chics : un haut-de-forme n'est pas une signature
   return {
     out, cOut: g.pick(OUTFITS[out]), skin: g.pick(SKINS), hair: g.pick(['short', 'short', 'long', 'bun', 'bald']), cHair: g.pick(HAIRS),
-    hat, cHat: hat === 'fedora' ? g.pick(['#3E2C23', '#2B2D42', '#7A5C3E', '#C9B79C']) : g.pick(CAP_COLORS),
+    hat, cHat: hat === 'tophat' ? '#1B1B1B' : hat === 'fedora' ? g.pick(['#3E2C23', '#2B2D42', '#7A5C3E', '#C9B79C']) : g.pick(CAP_COLORS),
     band: g.pick(Object.keys(BANDS)), glasses: g.r() < (out === 'trench' ? 0.6 : 0.25),
     legs: g.pick(['#2F2A4A', '#3A5A8C', '#1E1E24', '#C2A878', '#5C677D']),
+    face: g.r() < 0.12 ? (g.r() < 0.7 ? 'stache' : 'monocle') : null,
     acc: g.pick([0, 0, 0, 1, 2, 3, 4, 5]), ucol: g.pick(UMB_COLORS), cPack: g.pick(['#FF9F1C', '#3DDC97', '#9B5DE5', '#E63946']),
     cDog: g.pick(['#C68642', '#FFFFFF', '#2B2B2B', '#E0A878']),
     sc: g.r() < 0.07 ? 0.68 : 1, sx: g.range(0.85, 1.25), sy: g.range(0.9, 1.12),
@@ -55,7 +57,7 @@ export function traitKey(look, k) {
   return '';
 }
 export function traitText(look, k) {
-  if (k === 'hat') return look.hat === 'fedora' ? 'chapeau à ruban ' + look.band : look.hat === 'cap' ? 'casquette ' + fem(COLOR_NAMES[look.cHat] || '') : look.hat === 'beanie' ? 'bonnet à pompon' : 'tête nue';
+  if (k === 'hat') return look.hat === 'fedora' ? 'chapeau à ruban ' + look.band : look.hat === 'cap' ? 'casquette ' + fem(COLOR_NAMES[look.cHat] || '') : look.hat === 'beanie' ? 'bonnet à pompon' : look.hat === 'tophat' ? 'haut-de-forme' : look.hat === 'crown' ? 'couronne' : 'tête nue';
   if (k === 'out') return OUTFIT_NAMES[look.out] + ' ' + (look.out === 'dress' ? fem(COLOR_NAMES[look.cOut] || '') : COLOR_NAMES[look.cOut] || '');
   if (k === 'acc') return ['les mains vides', 'parapluie ' + COLOR_NAMES[look.ucol], 'une mallette', 'un sac à dos', 'un sac de courses', 'un chien'][look.acc];
   return '';
@@ -93,7 +95,7 @@ export function adjustLook(l, amb, g) {
 export function generateCity(seed, opts = {}) {
   const N = opts.N || 8;
   const g = makeRng(seed);
-  const city = { seed, N, waterX: (N - 1) * S, bounds: { x0: -11.5, x1: (N - 1) * S - 0.5, z0: -11.5, z1: N * S - 0.5 } };
+  const city = { seed, N, warp: { at: Infinity }, waterX: (N - 1) * S, bounds: { x0: -11.5, x1: (N - 1) * S - 0.5, z0: -11.5, z1: N * S - 0.5 } };
   const sc = (N / 8) * (N / 8);
 
   // ambiance
@@ -163,11 +165,12 @@ export function generateCity(seed, opts = {}) {
 
   // ---------- la foule ----------
   const people = [];
-  const add = (p) => { p.id = people.length; p.look = adjustLook(p.look || randomLook(g), city.ambiance, g); people.push(p); return p; };
+  const add = (p) => { p.W = city.warp; p.id = people.length; p.look = adjustLook(p.look || randomLook(g), city.ambiance, g); people.push(p); return p; };
   const loopBlocks = blocksOf(() => true);
   const pickLoopBlock = () => { for (;;) { const [i, j] = g.pick(loopBlocks); if (i === N - 2 && g.r() < 0.5) continue; return [i, j]; } };
   const nLoop = Math.round(210 * sc), nIdle = Math.round(18 * sc);
-  for (let k = 0; k < nLoop; k++) { const [i, j] = pickLoopBlock(); add({ kind: 'loop', x0: i * S, z0: j * S, s0: g.r() * 4 * (B - 3), dir: g.r() < 0.5 ? 1 : -1, sp: g.range(1.2, 2.0) }); }
+  // la plupart des promeneurs s'arrêtent de temps en temps : téléphone, regard autour, lacet à refaire
+  for (let k = 0; k < nLoop; k++) { const [i, j] = pickLoopBlock(); const P = g.range(16, 40); add({ kind: 'loop', x0: i * S, z0: j * S, s0: g.r() * 4 * (B - 3), dir: g.r() < 0.5 ? 1 : -1, sp: g.range(1.2, 2.0), P: g.r() < 0.75 ? P : 0, D: g.range(1.5, 5), ph: g.r() * P, ges: g.pick(['phone', 'phone', 'look', 'shoe']) }); }
   for (let k = 0; k < nIdle; k++) { const [i, j] = pickLoopBlock(); const q = perimPos({ x0: i * S, z0: j * S, dir: 1 }, g.r() * 4 * (B - 3)); add({ kind: 'idle', ix: q.x, iz: q.z, yaw0: g.r() * 6.28, x0: i * S, z0: j * S }); }
   // groupes qui discutent
   for (let k = 0; k < Math.round(12 * sc); k++) {
@@ -304,10 +307,17 @@ export function rectPos(r, s, dir) {
   return { x: q[0], z: q[1], yaw: q[2] + (dir < 0 ? Math.PI : 0) };
 }
 const ENTER = 5;
+// Temps de la foule : pendant la panique générale, tout le monde accélère (même calcul partout)
+export const crowdT = (p, t) => (p.W && t > p.W.at ? t + (t - p.W.at) * CFG.PANIC_CROWD : t);
 export function npcPos(p, t) {
+  t = crowdT(p, t);
   if (p.win && (t < p.win[0] || t > p.win[1])) return { x: p.ix ?? p.x0, z: p.iz ?? p.z0, yaw: 0, moving: false, hidden: true };
   let q;
-  if (p.kind === 'loop') { q = perimPos(p, p.s0 + p.sp * p.dir * t); q.moving = true; }
+  if (p.kind === 'loop') {
+    let mt = t, stop = false;
+    if (p.P) { const u = t + p.ph, c = Math.floor(u / p.P), r = u - c * p.P; mt = c * (p.P - p.D) + Math.min(r, p.P - p.D) - p.ph; stop = r > p.P - p.D; }
+    q = perimPos(p, p.s0 + p.sp * p.dir * mt); q.moving = !stop; if (stop) q.ges = p.ges;
+  }
   else if (p.kind === 'jog' || p.kind === 'tour') {
     q = rectPos(p.rect, p.s0 + p.sp * p.dir * t - (p.lag || 0) * p.dir, p.dir); q.moving = true;
     if (p.lat) { q.x += Math.sin(q.yaw) * p.lat; q.z += Math.cos(q.yaw) * p.lat; }
@@ -316,7 +326,7 @@ export function npcPos(p, t) {
     q = { x: x0 + (x1 - x0) * u, z: z0 + (z1 - z0) * u, yaw: Math.atan2(-(z1 - z0), x1 - x0) + (back ? Math.PI : 0), moving: true };
   } else if (p.kind === 'kid') {
     const a = p.a0 + p.w * t; q = { x: p.cx + Math.cos(a) * p.r, z: p.cz + Math.sin(a) * p.r, yaw: Math.atan2(-Math.cos(a) * p.w, -Math.sin(a) * p.w), moving: true };
-  } else q = { x: p.ix, z: p.iz, yaw: p.yaw0, moving: false };
+  } else { q = { x: p.ix, z: p.iz, yaw: p.yaw0, moving: false }; if (p.kind === 'queue' || (p.kind === 'idle' && !p.fish)) q.ges = p.id % 3 === 0 ? 'phone' : p.id % 3 === 1 ? 'look' : null; }
   if (p.win) {
     // arrivée et départ : les passants d'un événement arrivent à pied, ceux d'une heure de pointe sortent des immeubles
     const from = p.door || (p.rush ? { x: p.x0 + B / 2, z: p.z0 + B / 2 } : null);

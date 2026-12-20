@@ -74,6 +74,7 @@ const SFX = {
   go(o) { const t = now(); tone('square', 1320, 1320, t, 0.4, 0.25, o); tone('square', 660, 660, t, 0.4, 0.15, o); },
   door(o) { const t = now(); noise(t, 0.08, 0.5, o, 'lowpass', 600); tone('sine', 120, 60, t, 0.12, 0.4, o); noise(t + 0.18, 0.1, 0.25, o, 'bandpass', 2500, 2500, 6); },
   toolate(o) { const t = now(); tone('sawtooth', 500, 120, t, 0.6, 0.25, o); tone('square', 250, 60, t + 0.1, 0.6, 0.12, o); },
+  scratch(o) { const t = now(); noise(t, 0.12, 0.7, o, 'bandpass', 3000, 300, 4); noise(t + 0.13, 0.18, 0.7, o, 'bandpass', 300, 2500, 4); },
   fanfare(o) { const t = now(); [[60, 0, 0.15], [64, 0.15, 0.15], [67, 0.3, 0.15], [72, 0.45, 0.6], [67, 1.1, 0.15], [72, 1.25, 0.9]].forEach(([n, d, l]) => { tone('square', N2F(n), N2F(n), t + d, l, 0.18, o); tone('triangle', N2F(n - 12), N2F(n - 12), t + d, l, 0.25, o); }); },
 };
 

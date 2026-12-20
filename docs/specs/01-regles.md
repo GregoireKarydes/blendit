@@ -32,8 +32,8 @@ Le contenu du jeu est riche, mais le duel reste simple à lire : chaque camp a t
 | Rôle | Nombre | Objectif | Vue |
 |---|---|---|---|
 | Voyou | 3 à 10 (1 en entraînement) | Être le dernier en liberté | Caméra rapprochée, à la 3e personne |
-| Chasseur | 1 | Arrêter tous les Voyous avant la fin | Vue de dessus uniquement, façon SimCity |
-| Indic | Voyous arrêtés | Se venger : aider le Chasseur | Vue de dessus, en spectateur |
+| Chasseur | 1 (2 à partir de 8 joueurs, qui partagent leurs outils) | Arrêter les Voyous avant la fin | Vue de dessus uniquement, façon SimCity |
+| Pigeon indic | Voyous arrêtés ou éliminés | Aider le Chasseur… ou lui mentir | Vole au-dessus de la ville (tout le monde le voit) et lâche des fientes : la personne touchée est surlignée 10 s chez le Chasseur |
 
 Le jeu est en **chacun pour soi** : aucun Voyou n'a d'allié, sauf alliance d'un soir (voir 02).
 
@@ -52,6 +52,24 @@ Le jeu est en **chacun pour soi** : aucun Voyou n'a d'allié, sauf alliance d'un
 - Le score de chaque Voyou est **visible par tous en direct**. Personne ne sait *où* sont les autres, seulement *combien* ils ont.
 - Un multiplicateur de combo récompense les délits enchaînés sans être repéré (V1).
 - **Tuer un passant qui n'est pas sa cible ne rapporte rien.** C'est possible avec toutes les méthodes, mais ça ne sert qu'à faire diversion : ça déclenche une alerte comme un vrai meurtre. Si ce passant était la cible d'un autre Voyou, celui-ci reçoit un nouveau contrat.
+
+## Les trois actes et la panique générale
+
+Une partie dure **8 minutes**. Les façons de tuer se débloquent au fil de la partie : personne n'a de règles à lire au départ, et le chaos monte tout seul.
+
+| Moment | Ce qui est possible |
+|---|---|
+| Acte 1 (0 à 2 min 24) | Couteau, écraser, voler une voiture, klaxonner |
+| Acte 2 (à partir de 2 min 24) | + pousser à l'eau, kidnapper (plongeon), se cacher dans les maisons |
+| Acte 3 (à partir de 4 min 48) | + voiture piégée, incendie |
+| Panique générale (dernière minute) | Tous les points de contrat ×2, la foule s'affole (elle marche presque deux fois plus vite), écran qui pulse en rouge |
+
+## Rattrapage et prime
+
+- **Trop tard** : quand un rival te vole ta cible, le contrat suivant arrive tout de suite avec un **bonus ×2**.
+- **Prime sur le meneur** : dès qu'un Voyou a 30 points d'avance, il porte une PRIME (affichée au classement). Le rival qui l'élimine gagne 30 points de plus ; le Chasseur qui l'arrête récupère une arrestation.
+- **Le Boss balance aussi le meneur** une fois sur trois (s'il y a au moins 3 Voyous) : « il prend trop la lumière ».
+- **Retour en jeu** : un Voyou éliminé par un rival revient en ville après 60 s avec la moitié de ses points. Un Voyou arrêté par le Chasseur reste pigeon jusqu'à la fin.
 
 ## Cibles partagées et règlements de comptes
 
@@ -123,7 +141,7 @@ Chaque Voyou a une jauge de **chaleur** de 0 à 5 étoiles :
 
 | Paramètre | Valeur |
 |---|---|
-| Durée de partie | 12 min (5 min en entraînement) |
+| Durée de partie | 8 min (5 min en entraînement) |
 | Intervalle de balance (dénonciation) | 90 s |
 | Zone de dénonciation | Cercle de 16 m + 1 signe distinctif |
 | Arrestations du Chasseur | 3, +1 toutes les 2 min |

@@ -1,0 +1,10 @@
+# Déploiement en un clic sur Render (offre gratuite) : New + > Blueprint > choisir ce dépôt.
+services:
+  - type: web
+    name: blendit
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
