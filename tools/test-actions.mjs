@@ -30,7 +30,7 @@ step(MODE.NEXT_TARGET + 0.5); ok(g.target && g.target.id !== T, 'nouvelle cible 
 // 3. bombe ramassée sur une caisse puis collée : explosion
 const cr = g.crates.find((k) => g.t >= k.backAt && k.type === 'bombe'); a.item = null; far(cr); tp(a, cr.x + 5, cr.z);
 g.message(1, { type: 'state', x: cr.x, z: cr.z, yaw: 0 }); ok(a.item === 'bombe', 'bombe ramassée par terre');
-q = npcPos(g.city.people[g.target.id], g.t); tp(a, q.x + 0.4, q.z); g.message(1, { type: 'act', a: 'kill' });
+q = npcPos(g.city.people[g.target.id], g.t); tp(a, q.x + 0.4, q.z); g.message(1, { type: 'act', a: 'kill', useItem: true });
 ok(!a.item && g.bombs.length === 1, 'bombe collée sur la cible'); tp(a, q.x + 40, q.z + 40);
 const s1 = a.score; step(MODE.STICKY + 0.5); ok(a.score > s1, 'BOUM : la cible saute (' + (a.score - s1) + ' pts)');
 step(MODE.NEXT_TARGET + 0.5);
@@ -59,7 +59,7 @@ ok(!g.traps.length && !g.cams.length && !g.decoys.length && !g.vest, 'la police 
 // 10. il faut maintenir E : un clic sec ne tue pas
 step(2); if (!g.target) step(MODE.NEXT_TARGET + 0.5);
 q = npcPos(g.city.people[g.target.id], g.t); far(q); tp(a, q.x + 0.4, q.z); a.aim = null; a.cd = {}; a.stuck = 0;
-const before = g.dead.size; g.message(1, { type: 'act', a: 'kill' }); ok(g.dead.size === before, 'sans maintenir E, rien ne se passe');
+const before = g.dead.size; g.message(1, { type: 'act', a: 'kill' }); ok(g.dead.size === before + 1, 'un coup sec sur E suffit (façon Among Us)'); step(MODE.KILL.couteau.cd + 0.5); if (!g.target) step(MODE.NEXT_TARGET + 0.5);
 // 10b. meurtre sans témoin : corps découvert plus tard, bonus discret
 const sx = 2000, sz = 2000; // loin de tout le monde : on place la cible artificiellement
 q = npcPos(g.city.people[g.target.id], g.t); const witnesses = g.city.people.filter((n) => n.id !== g.target.id && !g.dead.has(n.id) && Math.hypot(npcPos(n, g.t).x - q.x, npcPos(n, g.t).z - q.z) < MODE.KILL.couteau.noise).length;

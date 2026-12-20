@@ -283,3 +283,7 @@ body:has(#hud.wasted) #view{filter:grayscale(1) contrast(1.1) brightness(.85)}
 .compass .cmp-c{font:700 12px system-ui,sans-serif;color:var(--mut);letter-spacing:0}
 .compass.near{background:var(--orange);}.compass.near .cmp-c{color:#fff}
 .chip2.item{background:var(--orange);color:#fff}
+.keybar{position:absolute;left:14px;bottom:12px;display:flex;gap:8px;pointer-events:none;font-weight:800;font-size:13px}
+.keybar span{display:flex;align-items:center;gap:6px;background:#170F55;border:3px solid var(--ink);border-radius:12px;padding:3px 10px 3px 4px;box-shadow:0 3px 0 var(--ink)}
+.keybar span.off{opacity:.45}
+.keybar kbd{background:var(--tape);color:var(--ink);border:2px solid var(--ink);border-radius:7px;padding:1px 7px;font:400 15px "Lilita One",system-ui,sans-serif}

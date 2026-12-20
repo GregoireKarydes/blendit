@@ -188,11 +188,10 @@ export class Game {
   }
   // ---------- tuer (une seule touche) ----------
   onKill(p, m) {
-    if (p.mode !== 'foot' || this.t < p.stuck || !this.held(p, MODE.HOLD)) return;
-    p.aim = null;
+    if (p.mode !== 'foot' || this.t < p.stuck) return; // coup de couteau instantané, façon Among Us
     const aimOk = m && typeof m.tx === 'number' && typeof m.tz === 'number' && Math.hypot(m.tx - p.x, m.tz - p.z) < MODE.KILL_RANGE + 1.5;
     const v = (aimOk && this.nearestVictim(p, m.tx, m.tz, 1.1)) || this.nearestVictim(p, p.x, p.z, MODE.KILL_RANGE + 1.2); if (!v) return;
-    const method = p.item === 'bombe' ? 'bombe' : this.nearWater(v.x, v.z, MODE.PUSH_WATER) ? 'pousser' : 'couteau';
+    const method = p.item === 'bombe' && (m?.useItem || p.bot) ? 'bombe' : this.nearWater(v.x, v.z, MODE.PUSH_WATER) ? 'pousser' : 'couteau';
     if (method !== 'bombe' && !this.ready(p, method)) return p.send({ type: 'ev', kind: 'cooldown', a: method, left: r2(p.cd[method] - this.t) });
     if (method !== 'bombe') p.cd[method] = this.t + MODE.KILL[method].cd;
     if (v.kind === 'decoy') return this.decoyTrap(p, v.dc);
@@ -459,12 +458,10 @@ export class Game {
     p.x = x; p.z = z; p.yaw = num(m.yaw) ?? p.yaw;
     if (p.role === 'voyou') {
       if (p.running && this.t - (p.camRunT || -99) > 6 && this.suspicious(p, x, z, 'quelqu’un court')) p.camRunT = this.t;
-      // courir juste après un meurtre : la police voit qui s'enfuit
-      if (p.running && p.lastKillT != null && this.t - p.lastKillT < MODE.RUN_AFTER && p.ranAfter !== p.lastKillT) { p.ranAfter = p.lastKillT; this.mark(p, 4); this.toHunter({ type: 'ev', kind: 'alert', x: r2(x), z: r2(z), r: 4, label: 'Quelqu’un s’enfuit en courant !' }); }
       // ramasser une bombe en passant sur une caisse
       if (!p.item) for (const c of this.crates) if (this.t >= c.backAt && Math.hypot(c.x - x, c.z - z) < MODE.CRATE_RANGE) {
         p.item = c.type; c.backAt = this.t + MODE.CRATE_RESPAWN;
-        p.send({ type: 'ev', kind: 'pickup', item: c.type, text: { bombe: 'Bombe ramassée ! Maintiens E sur quelqu’un pour la coller', fumi: 'Fumigène ramassé ! F pour disparaître dans la fumée', tenue: 'Déguisement ramassé ! F pour changer de tenue' }[c.type] }); break; }
+        p.send({ type: 'ev', kind: 'pickup', item: c.type, text: { bombe: 'Bombe ramassée ! F sur quelqu’un pour la coller', fumi: 'Fumigène ramassé ! F pour disparaître dans la fumée', tenue: 'Déguisement ramassé ! F pour changer de tenue' }[c.type] }); break; }
       // piège de police
       for (const tr of this.traps) if (Math.hypot(tr.x - x, tr.z - z) < MODE.TRAP_RANGE) { this.traps.splice(this.traps.indexOf(tr), 1); this.catchIn(p, 'trap'); break; }
     }
