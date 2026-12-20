@@ -141,3 +141,12 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1d1835;color:var(--cr
 .tv-flash{position:absolute;left:0;top:150px;background:var(--red);color:#fff;font:400 18px/1 "Lilita One",system-ui,sans-serif;padding:5px 10px;border:3px solid #111;border-left:0;transform:skewX(-8deg);margin-left:-6px}
 .tv-cap{background:var(--cream);color:var(--ink);font-weight:900;font-size:13px;padding:6px 10px;height:52px;overflow:hidden;font-family:Georgia,serif;line-height:1.3}
 #hud.tv-on .tr{top:300px}
+/* aide */
+.help-btn{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);pointer-events:auto;font:900 13px Nunito,system-ui,sans-serif;background:rgba(36,27,58,.85);color:var(--cream);border:2px solid var(--cream);border-radius:20px;padding:3px 12px;cursor:pointer}
+.help-btn span{background:var(--cream);color:var(--ink);border-radius:5px;padding:0 5px;margin-left:4px}
+.help-ov{position:absolute;inset:0;background:rgba(20,16,40,.6);display:flex;align-items:center;justify-content:center;pointer-events:auto;z-index:20}
+.help-card{width:min(620px,92vw);max-height:84vh;overflow:auto}
+.help-t{font:400 28px "Lilita One",system-ui,sans-serif;color:var(--yellow);margin-bottom:8px}
+.hk{display:flex;gap:14px;align-items:center;padding:5px 0;border-bottom:1px solid #3a3466}.hk .keys{flex:none;min-width:150px;display:flex;gap:4px;flex-wrap:wrap}
+kbd{display:inline-block;min-width:30px;text-align:center;font:900 14px Nunito,system-ui,sans-serif;background:var(--cream);color:var(--ink);border:2px solid var(--ink);border-bottom-width:4px;border-radius:7px;padding:1px 7px}
+.help-tips{margin:10px 0;color:var(--cream)}.help-tips div{margin:4px 0}

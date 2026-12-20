@@ -32,6 +32,7 @@ Puis ouvrir <http://localhost:3000>, choisir un pseudo et **Créer une partie**.
 | Sauter de la voiture en marche | Espace | |
 | Klaxonner / siffler (tout le monde l'entend) | H | |
 | Couper le son | M | M |
+| Aide (toutes les commandes) | Tab ou F1 | Tab ou F1 |
 
 ### Options du serveur
 

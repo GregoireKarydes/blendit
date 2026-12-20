@@ -147,7 +147,7 @@ export class Play {
     this.onKey = (e) => {
       if (e.target.tagName === 'INPUT') return;
       const k = e.code; if (e.type === 'keydown') { this.keys.add(k); this.keyDown(k); } else this.keys.delete(k);
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'F1'].includes(k)) e.preventDefault();
     };
     addEventListener('keydown', this.onKey); addEventListener('keyup', this.onKey);
     let down = null;
@@ -165,7 +165,20 @@ export class Play {
     removeEventListener('keydown', this.onKey); removeEventListener('keyup', this.onKey); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp);
     const C = this.world.renderer.domElement; C.removeEventListener('pointerdown', this.onDown); C.removeEventListener('wheel', this.onWheel);
   }
+  toggleHelp(v) { const el = document.getElementById('h-helpov'); if (el) el.hidden = v === undefined ? !el.hidden : !v; }
+  helpHtml() {
+    const row = (k, t) => `<div class="hk"><span class="keys">${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`;
+    const voyou = [row('Z Q S D', 'Marcher (ou les flèches)'), row('Maj', 'Courir : rapide mais suspect'), row('E F R C', 'Actions affichées en bas de l’écran (couteau, pousser, kidnapper, voler, bombe, incendie, se cacher, sortir)'),
+      row('Espace', 'Sauter de la voiture en marche'), row('H', 'Klaxonner (en voiture) ou siffler (à pied) : tout le monde l’entend'), row('M', 'Couper / remettre le son'), row('Tab', 'Afficher / cacher cette aide')];
+    const chasseur = [row('Glisser', 'Déplacer la vue (ou Z Q S D)'), row('Molette', 'Zoomer'), row('Clic', 'Sélectionner un personnage, puis Arrêter'), row('Barre du bas', 'Caméras et contrôles de police : clique puis pose sur la carte'), row('M', 'Couper / remettre le son'), row('Tab', 'Afficher / cacher cette aide')];
+    const tips = this.role === 'voyou'
+      ? ['Ta cible a un panneau rouge « CIBLE » au-dessus de la tête.', 'Tuer un passant qui n’est pas ta cible : 0 point, mais ça fait diversion.', 'Un autre Voyou vise peut-être la même cible… et il peut te tuer aussi.', 'Le plus sage est balancé au Chasseur toutes les 90 s : marque des points !', 'Maison vide = cachette. Plus tu restes, plus le proprio risque de rentrer.']
+      : this.role === 'chasseur' ? ['Les cercles rouges sont les alertes des témoins.', 'Les indices réduisent les victimes possibles (marquées en jaune).', 'Le Boss te donne une zone et un signe distinctif toutes les 90 s.', 'Arrêter un innocent bloque tes outils 20 s.']
+      : ['Tu es indic : clique « Signaler une zone » pour aider le Chasseur… ou l’envoyer sur une fausse piste.'];
+    return `<div class="help-card pan"><div class="help-t">AIDE · ${this.role === 'voyou' ? 'VOYOU' : this.role === 'chasseur' ? 'CHASSEUR' : 'INDIC'}</div>${(this.role === 'voyou' ? voyou : chasseur).join('')}<div class="help-tips">${tips.map((x) => `<div>• ${esc(x)}</div>`).join('')}</div><div class="mut small">Appuie sur Tab ou clique pour fermer</div></div>`;
+  }
   keyDown(k) {
+    if (k === 'Tab' || k === 'F1') { this.toggleHelp(); return; }
     if (k === 'KeyM') { A.setMuted(!A.isMuted()); this.renderMute?.(); }
     if (this.role !== 'voyou' || this.t < 0) return;
     const i = CODES.indexOf(k); if (i >= 0) this.doAct(i);
@@ -380,7 +393,10 @@ export class Play {
       <div class="ticker" id="h-news"><span class="tk-lbl">LA GAZETTE</span><div class="tk-txt"><span id="h-news-txt">${esc(ambianceText(this.city))}</span></div></div>
       ${R === 'voyou' ? '<div class="pan hide-meter" id="h-hide" hidden></div>' : ''}
       <div class="count" id="h-count" hidden></div>
-      <div class="help" id="h-help">${R === 'voyou' ? 'ZQSD / flèches : marcher · Maj : courir (suspect !) · E F R C : actions · Espace : sauter de la voiture · H : klaxon / siffler · M : son' : 'Glisser ou ZQSD : déplacer la vue · Molette : zoom · Clic : sélectionner · M : son'}</div>`;
+      <button class="help-btn" id="h-helpbtn">? Aide <span>Tab</span></button>
+      <div class="help-ov" id="h-helpov" hidden>${this.helpHtml()}</div>`;
+    document.getElementById('h-helpbtn').onclick = () => this.toggleHelp();
+    document.getElementById('h-helpov').onclick = () => this.toggleHelp(false);
     this.renderTools(); this.feedDirty = true;
   }
   renderTools() {
