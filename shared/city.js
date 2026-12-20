@@ -32,6 +32,9 @@ export const HAIRS = ['#2B1B10', '#5A3825', '#C68E3F', '#E8D27A', '#B5442E', '#9
 const CAP_COLORS = ['#E63946', '#3A86FF', '#FFD23F', '#2BB673', '#F15BB5', '#1B1B1B'];
 const UMB_COLORS = ['#F15BB5', '#3A86FF', '#FFD23F', '#E63946'];
 
+// des signes qu'on reconnaît de loin, même en formes simples
+export const TIE_NAMES = { '#E63946': 'rouge', '#FFD600': 'jaune', '#2FE08C': 'verte', '#2F7BFF': 'bleue', '#FF7AB6': 'rose' };
+export const ACC_NAMES = ['les mains vides', 'un ballon', 'une mallette', 'un sac à dos', 'un sac de courses', 'un chien en laisse', 'une baguette sous le bras', 'un bouquet de fleurs', 'une guitare dans le dos', 'une glace à la main'];
 export function randomLook(g) {
   const out = g.pick(['trench', 'trench', 'hoodie', 'suit', 'dress', 'tshirt', 'tshirt']);
   let hat = out === 'trench' || out === 'suit' ? g.pick(['fedora', 'fedora', 'none', 'cap']) : g.pick(['none', 'none', 'cap', 'beanie']);
@@ -42,7 +45,8 @@ export function randomLook(g) {
     band: g.pick(Object.keys(BANDS)), glasses: g.r() < (out === 'trench' ? 0.6 : 0.25),
     legs: g.pick(['#2F2A4A', '#3A5A8C', '#1E1E24', '#C2A878', '#5C677D']),
     face: g.r() < 0.12 ? (g.r() < 0.7 ? 'stache' : 'monocle') : null,
-    acc: g.pick([0, 0, 0, 1, 2, 3, 4, 5]), ucol: g.pick(UMB_COLORS), cPack: g.pick(['#FF9F1C', '#3DDC97', '#9B5DE5', '#E63946']),
+    acc: g.pick([0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]), ucol: g.pick(UMB_COLORS),
+    pat: (out === 'dress' || out === 'tshirt' || out === 'hoodie') && g.r() < 0.5 ? g.pick(['pois', 'rayures']) : null, cTie: g.pick(Object.keys(TIE_NAMES)), cPack: g.pick(['#FF9F1C', '#3DDC97', '#9B5DE5', '#E63946']),
     cDog: g.pick(['#C68642', '#FFFFFF', '#2B2B2B', '#E0A878']),
     sc: g.r() < 0.07 ? 0.68 : 1, sx: g.range(0.85, 1.25), sy: g.range(0.9, 1.12),
   };
@@ -52,14 +56,18 @@ export function randomLook(g) {
 export const TRAIT_ORDER = ['hat', 'out', 'acc', 'district'];
 export function traitKey(look, k) {
   if (k === 'hat') return look.hat === 'fedora' ? 'fedora:' + look.band : look.hat === 'cap' ? 'cap:' + (COLOR_NAMES[look.cHat] || '') : look.hat;
-  if (k === 'out') return look.out + ':' + (COLOR_NAMES[look.cOut] || '');
+  if (k === 'out') return look.out + ':' + (COLOR_NAMES[look.cOut] || '') + ':' + (look.pat || '') + (look.out === 'suit' ? ':' + look.cTie : '');
   if (k === 'acc') return look.acc === 1 ? 'acc1:' + COLOR_NAMES[look.ucol] : 'acc' + look.acc;
   return '';
 }
 export function traitText(look, k) {
   if (k === 'hat') return look.hat === 'fedora' ? 'chapeau à ruban ' + look.band : look.hat === 'cap' ? 'casquette ' + fem(COLOR_NAMES[look.cHat] || '') : look.hat === 'beanie' ? 'bonnet à pompon' : look.hat === 'tophat' ? 'haut-de-forme' : look.hat === 'crown' ? 'couronne' : 'tête nue';
-  if (k === 'out') return OUTFIT_NAMES[look.out] + ' ' + (look.out === 'dress' ? fem(COLOR_NAMES[look.cOut] || '') : COLOR_NAMES[look.cOut] || '');
-  if (k === 'acc') return ['les mains vides', 'parapluie ' + COLOR_NAMES[look.ucol], 'une mallette', 'un sac à dos', 'un sac de courses', 'un chien'][look.acc];
+  if (k === 'out') {
+    const fe = look.out === 'dress', col = fe ? fem(COLOR_NAMES[look.cOut] || '') : COLOR_NAMES[look.cOut] || '';
+    const pat = look.pat === 'pois' ? ' à pois' : look.pat === 'rayures' ? (fe ? ' rayée' : ' rayé') : '';
+    return OUTFIT_NAMES[look.out] + ' ' + col + pat + (look.out === 'suit' ? ', cravate ' + (TIE_NAMES[look.cTie] || 'rouge') : '');
+  }
+  if (k === 'acc') return look.acc === 1 ? 'un ballon ' + (COLOR_NAMES[look.ucol] || '') : ACC_NAMES[look.acc] || ACC_NAMES[0];
   return '';
 }
 export const DISTRICT_NAMES = { centre: 'centre d’affaires', residentiel: 'quartier résidentiel', vieux: 'vieux quartier', port: 'port', parc: 'parc' };
@@ -87,8 +95,6 @@ export function adjustLook(l, amb, g) {
     if (l.hat === 'beanie') l.hat = 'cap';
     if (g.r() < 0.35) l.glasses = true;
   }
-  if (amb.weather === 'pluie') { if (g.r() < 0.3) l.acc = 1; }
-  else if (l.acc === 1 && g.r() < 0.6) l.acc = 0;
   if (amb.time === 'nuit' && g.r() < 0.5) l.glasses = false;
   return l;
 }

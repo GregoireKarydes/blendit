@@ -116,11 +116,14 @@ for (const k of ['belt', 'skirt', 'skirtK', 'tie', 'shirt', 'hood', 'pack']) LOC
 LOC.body = Tm(0, 1.4, 0); LOC.bodyK = Tm(0, 1.4, 0); LOC.hood = Tm(-0.7, 2.25, 0);
 for (const k of ['canopy', 'canopyK', 'handle']) LOC[k] = Tm(0, 0.7, 0).multiply(LOC[k]);
 LOC.bag = Tm(0, 0.95, 1.05); LOC.shop = Tm(0.1, 0.95, 1.08);
+Object.assign(LOC, { balloon: Tm(0.2, 5.6, -1.25), bstring: Tm(0.2, 3.3, -1.1), baguette: Tm(0.15, 1.55, -1.0).multiply(new THREE.Matrix4().makeRotationZ(1.15)),
+  bouq: Tm(0.95, 1.35, -0.45), flowers: Tm(0.95, 1.85, -0.45), guitar: Tm(-0.92, 1.45, 0.15), gneck: Tm(-0.95, 2.55, 0.35).multiply(new THREE.Matrix4().makeRotationX(-0.35)),
+  cone: Tm(0.75, 1.55, -0.95), scoop: Tm(0.75, 1.92, -0.95), dots: Tm(0, 0, 0), stripes: Tm(0, 0, 0), leash: Tm(0, 0, 0) });
 Object.assign(LOC, { eyeL: Tm(0.66, 2.95, 0.27), eyeR: Tm(0.66, 2.95, -0.27), pupL: Tm(0.84, 2.93, 0.27), pupR: Tm(0.84, 2.93, -0.27), nose: Tm(0.9, 2.72, 0), mouth: Tm(0.84, 2.45, 0), brow: Tm(0.8, 3.22, 0) });
 const DLOC = { dogBody: Tm(0, 0.75, 0), dogK: Tm(0, 0.75, 0), dogHead: Tm(0.7, 1.15, 0), dogTail: Tm(-0.66, 1.05, 0) };
 const DOG = Object.keys(DLOC);
 function partsFor(l) {
-  const k = ['body', 'bodyK', 'head', 'headK', 'eyeL', 'eyeR', 'pupL', 'pupR', 'nose', 'brow', 'mouth'];
+  const k = ['body', 'bodyK', 'head', 'headK', 'nose', 'brow', 'mouth']; if (!l.glasses) k.push('eyeL', 'eyeR', 'pupL', 'pupR'); // lunettes noires : on ne voit pas les yeux
   if (l.out === 'trench') k.push('belt'); if (l.out === 'dress') k.push('skirt', 'skirtK'); if (l.out === 'hoodie') k.push('hood'); if (l.out === 'suit') k.push('tie', 'shirt');
   if (l.glasses) k.push('glass');
   if (l.hat !== 'beanie' && l.hat !== 'tophat') { if (l.hair !== 'bald') k.push('hairCap'); if (l.hair === 'long') k.push('hairLong'); if (l.hair === 'bun' && l.hat === 'none') k.push('hairBun'); }
@@ -128,6 +131,9 @@ function partsFor(l) {
   if (l.hat === 'tophat') k.push('brim', 'brimK', 'tall', 'tallK'); if (l.hat === 'crown') k.push('crownC', 'jewel');
   if (l.face === 'stache') k.push('stache'); if (l.face === 'monocle') k.push('mono');
   if (l.acc === 2) k.push('bag'); if (l.acc === 3) k.push('pack'); if (l.acc === 4) k.push('shop');
+  if (l.acc === 1) k.push('balloon', 'bstring'); if (l.acc === 5) k.push('leash'); if (l.acc === 6) k.push('baguette'); if (l.acc === 7) k.push('bouq', 'flowers');
+  if (l.acc === 8) k.push('guitar', 'gneck'); if (l.acc === 9) k.push('cone', 'scoop');
+  if (l.pat === 'pois') k.push('dots'); if (l.pat === 'rayures') k.push('stripes');
   return k;
 }
 
@@ -785,11 +791,19 @@ export class World {
       body: IM(new THREE.SphereGeometry(0.86, 16, 12).scale(1, 0.95, 1), W), bodyK: IM(new THREE.SphereGeometry(1.0, 16, 12).scale(1, 0.95, 1), INK, false),
       belt: IM(new THREE.CylinderGeometry(0.66, 0.66, 0.14, 10), toon('#5B3A29'), false),
       skirt: IM(new THREE.CylinderGeometry(0.6, 1.0, 1.0, 10), W), skirtK: IM(new THREE.CylinderGeometry(0.72, 1.13, 1.2, 10), INK, false),
-      hood: IM(new THREE.IcosahedronGeometry(0.55, 1), W, false), tie: IM(new THREE.BoxGeometry(0.12, 0.7, 0.18), toon('#E63946'), false), shirt: IM(new THREE.BoxGeometry(0.1, 0.35, 0.42), toon('#FFFFFF'), false),
+      hood: IM(new THREE.IcosahedronGeometry(0.55, 1), W, false), tie: IM(new THREE.BoxGeometry(0.14, 0.95, 0.3), W, false), shirt: IM(new THREE.BoxGeometry(0.1, 0.35, 0.42), toon('#FFFFFF'), false),
       head: IM(new THREE.SphereGeometry(0.56, 16, 12), W), headK: IM(new THREE.SphereGeometry(0.65, 16, 12), INK, false),
       eyeL: IM(new THREE.SphereGeometry(0.24, 10, 8).scale(0.7, 1.15, 1), toon('#FFFFFF'), false), eyeR: IM(new THREE.SphereGeometry(0.24, 10, 8).scale(0.7, 1.15, 1), toon('#FFFFFF'), false),
       pupL: IM(new THREE.SphereGeometry(0.13, 8, 6), basic('#1B1530'), false), pupR: IM(new THREE.SphereGeometry(0.13, 8, 6), basic('#1B1530'), false),
       nose: IM(new THREE.SphereGeometry(0.17, 10, 8), W, false), brow: IM(new THREE.BoxGeometry(0.1, 0.09, 0.75), basic('#2A1E18'), false), mouth: IM(new THREE.CapsuleGeometry(0.06, 0.26, 2, 6).rotateX(Math.PI / 2), basic('#5A1630'), false),
+      balloon: IM(new THREE.SphereGeometry(0.62, 14, 10).scale(1, 1.18, 1), W), bstring: IM(new THREE.CylinderGeometry(0.025, 0.025, 4.3, 4), basic('#F4F1E8'), false),
+      baguette: IM(new THREE.CapsuleGeometry(0.15, 1.5, 3, 8), toon('#D9A15B')),
+      bouq: IM(new THREE.ConeGeometry(0.34, 0.8, 8).rotateX(Math.PI), toon('#F4F1E8')), flowers: IM(mergeGeometries([[0, 0, 0], [0.2, 0.1, 0.15], [-0.15, 0.08, 0.2], [0.1, 0.12, -0.2], [-0.12, 0.05, -0.15]].map(([x, y, z]) => new THREE.SphereGeometry(0.2, 8, 6).translate(x, y, z))), W, false),
+      guitar: IM(new THREE.SphereGeometry(0.62, 12, 8).scale(0.35, 1, 0.85), toon('#C0662B')), gneck: IM(new THREE.BoxGeometry(0.14, 1.5, 0.2), toon('#5A3A22'), false),
+      cone: IM(new THREE.ConeGeometry(0.2, 0.55, 8).rotateX(Math.PI), toon('#E0A050'), false), scoop: IM(new THREE.SphereGeometry(0.26, 10, 8), W, false),
+      dots: IM(mergeGeometries((() => { const g = []; for (const la of [-0.55, -0.15, 0.25, 0.6]) for (let k = 0; k < 8; k++) { const lo = k * Math.PI / 4 + (la > 0 ? 0.4 : 0), r = 0.9; g.push(new THREE.SphereGeometry(0.1, 6, 4).translate(r * Math.cos(la) * Math.cos(lo), 1.4 + 0.86 * Math.sin(la), r * Math.cos(la) * Math.sin(lo))); } return g; })()), W, false),
+      stripes: IM(mergeGeometries([-0.5, -0.15, 0.2, 0.52].map((dy) => new THREE.TorusGeometry(Math.sqrt(Math.max(0.05, 0.86 * 0.86 - dy * dy)) * 1.03, 0.07, 4, 24).rotateX(Math.PI / 2).translate(0, 1.4 + dy * 0.95, 0))), W, false),
+      leash: IM((() => { const a = new THREE.Vector3(0.05, 1.05, 1.0), b = new THREE.Vector3(1.05, 1.3, 1.6), d = b.clone().sub(a), g = new THREE.CylinderGeometry(0.035, 0.035, d.length(), 4); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); })(), basic('#E63946'), false),
       armL: IM(new THREE.CapsuleGeometry(0.17, 0.4, 2, 6), W, false), armR: IM(new THREE.CapsuleGeometry(0.17, 0.4, 2, 6), W, false),
       glass: IM(new THREE.BoxGeometry(0.2, 0.24, 1.0), toon('#15132B'), false),
       hairCap: IM(half(0.61), W, false), hairLong: IM(new THREE.BoxGeometry(0.34, 0.95, 1.0), W, false), hairBun: IM(new THREE.IcosahedronGeometry(0.28, 1), W, false),
@@ -824,7 +838,8 @@ export class World {
     const sc = (k, v) => I[k].setColorAt(i, c.set(v));
     sc('body', l.cOut); sc('skirt', l.cOut); sc('hood', l.cOut); sc('head', l.skin); sc('hairCap', l.cHair); sc('hairLong', l.cHair); sc('hairBun', l.cHair);
     sc('brim', l.cHat); sc('crown', l.cHat); sc('tall', l.cHat); sc('band', BANDS[l.band] || '#FFFFFF'); sc('capDome', l.cHat); sc('visor', l.cHat); sc('beanie', l.cHat);
-    sc('legL', l.legs); sc('legR', l.legs); sc('nose', l.skin); sc('armL', l.cOut); sc('armR', l.cOut); sc('canopy', l.ucol); sc('pack', l.cPack); sc('dogBody', l.cDog); sc('dogHead', l.cDog); sc('dogTail', l.cDog);
+    sc('legL', l.legs); sc('legR', l.legs); sc('nose', l.skin); sc('armL', l.cOut); sc('armR', l.cOut); sc('canopy', l.ucol); sc('pack', l.cPack); sc('balloon', l.ucol); sc('flowers', l.ucol); sc('scoop', l.ucol); sc('tie', l.cTie || '#E63946');
+    { const c = new THREE.Color(l.cOut), lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; sc('dots', lum > 0.6 ? '#1B1530' : '#FFFFFF'); sc('stripes', lum > 0.6 ? '#1B1530' : '#FFFFFF'); } sc('dogBody', l.cDog); sc('dogHead', l.cDog); sc('dogTail', l.cDog);
     for (const k in I) if (I[k].instanceColor) I[k].instanceColor.needsUpdate = true;
   }
   playerSlot(aid, look) {
