@@ -285,10 +285,10 @@ export class Play {
     const focus = { x: fx, z: fz };
     this.punch = Math.max(0, (this.punch || 0) - dt * 1.8);
     const pz = 1 - 0.38 * Math.sin(Math.min(1, this.punch) * Math.PI / 2);
-    let off = this.car ? [0, 40, 22] : down ? [0, 45, 25] : [0, 30, 13];
+    let off = this.car ? [0, 30, 20] : down ? [0, 34, 22] : [0, 17, 17];
     const blocked = occluded(this.city, fx + off[0], off[1], fz + off[2], fx, 1.5, fz) || occluded(this.city, fx + off[0], off[1], fz + off[2], fx, 1.5, fz + 3);
     this.topK = Math.max(0, Math.min(1, (this.topK || 0) + (blocked ? dt * 3 : -dt * 1.2)));
-    off = off.map((v, k) => v + ([0, this.car ? 50 : 42, 3][k] - v) * this.topK).map((v) => v * pz);
+    off = off.map((v, k) => v + ([0, this.car ? 40 : 32, 5][k] - v) * this.topK).map((v) => v * pz);
     this.camPos.lerp(new THREE.Vector3(fx + off[0], off[1], fz + off[2]), 1 - Math.exp(-dt * 5));
     this.camLook.lerp(new THREE.Vector3(fx, 1, fz), 1 - Math.exp(-dt * 6));
     w.camera.position.copy(this.camPos); w.camera.lookAt(this.camLook);

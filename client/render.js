@@ -105,10 +105,19 @@ const LOC = {
   tall: Tm(0, 3.5, 0), tallK: Tm(0, 3.5, 0), crownC: Tm(0, 3.12, 0), jewel: Tm(0.5, 3.12, 0), stache: Tm(0.53, 2.47, 0), mono: new THREE.Matrix4().makeRotationZ(Math.PI / 2).premultiply(Tm(0.55, 2.72, 0.22)),
   phone: Tm(0.25, 2.62, 0.62), canopy: Tm(0.1, 4.25, 0.5), canopyK: Tm(0.1, 4.25, 0.5), handle: Tm(0.1, 3.3, 0.55), bag: Tm(0, 1.05, 0.8), pack: Tm(-0.8, 1.8, 0), shop: Tm(0.1, 1.0, 0.84),
 };
+// Silhouette cartoon : grosse tête ronde, ventre rond, petites jambes et petits bras
+const HEADX = Tm(0, 2.78, 0).multiply(new THREE.Matrix4().makeScale(1.4, 1.4, 1.4)).multiply(Tm(0, -2.62, 0));
+const BODYX = Tm(0, 1.4, 0).multiply(new THREE.Matrix4().makeScale(1.4, 0.85, 1.4)).multiply(Tm(0, -1.55, 0));
+for (const k of ['head', 'headK', 'glass', 'hairCap', 'hairLong', 'hairBun', 'brim', 'brimK', 'crown', 'crownK', 'band', 'capDome', 'visor', 'beanie', 'pom', 'tall', 'tallK', 'crownC', 'jewel', 'stache', 'mono', 'phone']) LOC[k] = HEADX.clone().multiply(LOC[k]);
+for (const k of ['belt', 'skirt', 'skirtK', 'tie', 'shirt', 'hood', 'pack']) LOC[k] = BODYX.clone().multiply(LOC[k]);
+LOC.body = Tm(0, 1.4, 0); LOC.bodyK = Tm(0, 1.4, 0); LOC.hood = Tm(-0.7, 2.25, 0);
+for (const k of ['canopy', 'canopyK', 'handle']) LOC[k] = Tm(0, 0.7, 0).multiply(LOC[k]);
+LOC.bag = Tm(0, 0.95, 1.05); LOC.shop = Tm(0.1, 0.95, 1.08);
+Object.assign(LOC, { eyeL: Tm(0.66, 2.95, 0.27), eyeR: Tm(0.66, 2.95, -0.27), pupL: Tm(0.84, 2.93, 0.27), pupR: Tm(0.84, 2.93, -0.27), nose: Tm(0.9, 2.72, 0), mouth: Tm(0.84, 2.45, 0), brow: Tm(0.8, 3.22, 0) });
 const DLOC = { dogBody: Tm(0, 0.75, 0), dogK: Tm(0, 0.75, 0), dogHead: Tm(0.7, 1.15, 0), dogTail: Tm(-0.66, 1.05, 0) };
 const DOG = Object.keys(DLOC);
 function partsFor(l) {
-  const k = ['body', 'bodyK', 'head', 'headK'];
+  const k = ['body', 'bodyK', 'head', 'headK', 'eyeL', 'eyeR', 'pupL', 'pupR', 'nose', 'brow', 'mouth'];
   if (l.out === 'trench') k.push('belt'); if (l.out === 'dress') k.push('skirt', 'skirtK'); if (l.out === 'hoodie') k.push('hood'); if (l.out === 'suit') k.push('tie', 'shirt');
   if (l.glasses) k.push('glass');
   if (l.hat !== 'beanie' && l.hat !== 'tophat') { if (l.hair !== 'bald') k.push('hairCap'); if (l.hair === 'long') k.push('hairLong'); if (l.hair === 'bun' && l.hat === 'none') k.push('hairBun'); }
@@ -774,18 +783,22 @@ export class World {
     const IM = (geo, mat, shadow = true) => { const m = new THREE.InstancedMesh(geo, mat, NP); m.castShadow = shadow; m.frustumCulled = false; for (let i = 0; i < NP; i++) m.setMatrixAt(i, ZERO); G.add(m); return m; };
     const W = toon('#ffffff'), half = (r, a = 0.5) => new THREE.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI * a);
     this.inst = {
-      body: IM(new THREE.CapsuleGeometry(0.62, 0.85, 3, 10), W), bodyK: IM(new THREE.CapsuleGeometry(0.76, 0.85, 3, 10), INK, false),
+      body: IM(new THREE.SphereGeometry(0.86, 16, 12).scale(1, 0.95, 1), W), bodyK: IM(new THREE.SphereGeometry(1.0, 16, 12).scale(1, 0.95, 1), INK, false),
       belt: IM(new THREE.CylinderGeometry(0.66, 0.66, 0.14, 10), toon('#5B3A29'), false),
       skirt: IM(new THREE.CylinderGeometry(0.6, 1.0, 1.0, 10), W), skirtK: IM(new THREE.CylinderGeometry(0.72, 1.13, 1.2, 10), INK, false),
       hood: IM(new THREE.IcosahedronGeometry(0.55, 1), W, false), tie: IM(new THREE.BoxGeometry(0.12, 0.7, 0.18), toon('#E63946'), false), shirt: IM(new THREE.BoxGeometry(0.1, 0.35, 0.42), toon('#FFFFFF'), false),
-      head: IM(new THREE.IcosahedronGeometry(0.56, 1), W), headK: IM(new THREE.IcosahedronGeometry(0.69, 1), INK, false),
+      head: IM(new THREE.SphereGeometry(0.56, 16, 12), W), headK: IM(new THREE.SphereGeometry(0.65, 16, 12), INK, false),
+      eyeL: IM(new THREE.SphereGeometry(0.24, 10, 8).scale(0.7, 1.15, 1), toon('#FFFFFF'), false), eyeR: IM(new THREE.SphereGeometry(0.24, 10, 8).scale(0.7, 1.15, 1), toon('#FFFFFF'), false),
+      pupL: IM(new THREE.SphereGeometry(0.13, 8, 6), basic('#1B1530'), false), pupR: IM(new THREE.SphereGeometry(0.13, 8, 6), basic('#1B1530'), false),
+      nose: IM(new THREE.SphereGeometry(0.17, 10, 8), W, false), brow: IM(new THREE.BoxGeometry(0.1, 0.09, 0.75), basic('#2A1E18'), false), mouth: IM(new THREE.CapsuleGeometry(0.06, 0.26, 2, 6).rotateX(Math.PI / 2), basic('#5A1630'), false),
+      armL: IM(new THREE.CapsuleGeometry(0.17, 0.4, 2, 6), W, false), armR: IM(new THREE.CapsuleGeometry(0.17, 0.4, 2, 6), W, false),
       glass: IM(new THREE.BoxGeometry(0.2, 0.24, 1.0), toon('#15132B'), false),
       hairCap: IM(half(0.61), W, false), hairLong: IM(new THREE.BoxGeometry(0.34, 0.95, 1.0), W, false), hairBun: IM(new THREE.IcosahedronGeometry(0.28, 1), W, false),
       brim: IM(new THREE.CylinderGeometry(0.9, 0.9, 0.09, 14), W), brimK: IM(new THREE.CylinderGeometry(1.03, 1.03, 0.24, 14), INK, false),
       crown: IM(new THREE.CylinderGeometry(0.44, 0.52, 0.52, 12), W), crownK: IM(new THREE.CylinderGeometry(0.57, 0.65, 0.7, 12), INK, false),
       band: IM(new THREE.CylinderGeometry(0.535, 0.535, 0.16, 12), W, false),
       capDome: IM(half(0.62), W), visor: IM(new THREE.BoxGeometry(0.75, 0.08, 0.95), W, false), beanie: IM(half(0.64, 0.6), W), pom: IM(new THREE.IcosahedronGeometry(0.22, 1), toon('#FFFFFF'), false),
-      legL: IM(new THREE.CapsuleGeometry(0.19, 0.4, 2, 6), W), legR: IM(new THREE.CapsuleGeometry(0.19, 0.4, 2, 6), W),
+      legL: IM(new THREE.CapsuleGeometry(0.23, 0.22, 2, 8), W), legR: IM(new THREE.CapsuleGeometry(0.23, 0.22, 2, 8), W),
       // parapluie plus petit et transparent : il ne cache plus la personne en dessous
       canopy: IM(new THREE.CylinderGeometry(0.05, 0.95, 0.4, 8), new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: grad, transparent: true, opacity: 0.45, depthWrite: false }), false), canopyK: IM(new THREE.TorusGeometry(0.95, 0.05, 4, 16).rotateX(Math.PI / 2).translate(0, -0.2, 0), INK, false),
       handle: IM(new THREE.CylinderGeometry(0.05, 0.05, 1.7, 4), toon('#3E2C23'), false),
@@ -807,12 +820,12 @@ export class World {
   }
   setLook(i, l) {
     const s = this.slots[i], c = new THREE.Color(), I = this.inst;
-    for (const k of [...s.parts, 'legL', 'legR', ...DOG]) I[k].setMatrixAt(i, ZERO);
+    for (const k of [...s.parts, 'legL', 'legR', 'armL', 'armR', ...DOG]) I[k].setMatrixAt(i, ZERO);
     s.look = l; s.parts = partsFor(l); s.wasHidden = true;
     const sc = (k, v) => I[k].setColorAt(i, c.set(v));
     sc('body', l.cOut); sc('skirt', l.cOut); sc('hood', l.cOut); sc('head', l.skin); sc('hairCap', l.cHair); sc('hairLong', l.cHair); sc('hairBun', l.cHair);
     sc('brim', l.cHat); sc('crown', l.cHat); sc('tall', l.cHat); sc('band', BANDS[l.band] || '#FFFFFF'); sc('capDome', l.cHat); sc('visor', l.cHat); sc('beanie', l.cHat);
-    sc('legL', l.legs); sc('legR', l.legs); sc('canopy', l.ucol); sc('pack', l.cPack); sc('dogBody', l.cDog); sc('dogHead', l.cDog); sc('dogTail', l.cDog);
+    sc('legL', l.legs); sc('legR', l.legs); sc('nose', l.skin); sc('armL', l.cOut); sc('armR', l.cOut); sc('canopy', l.ucol); sc('pack', l.cPack); sc('dogBody', l.cDog); sc('dogHead', l.cDog); sc('dogTail', l.cDog);
     for (const k in I) if (I[k].instanceColor) I[k].instanceColor.needsUpdate = true;
   }
   playerSlot(aid, look) {
@@ -824,11 +837,12 @@ export class World {
   updateCrowd(t, dt, dead, chars, markerFn, highlight) {
     const I = this.inst, mB = new THREE.Matrix4(), m2 = new THREE.Matrix4(), m3 = new THREE.Matrix4(), m4 = new THREE.Matrix4(), mL = new THREE.Matrix4(), mR = new THREE.Matrix4(), mT = new THREE.Matrix4();
     const q = new THREE.Quaternion(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
-    const legM = (z, sw) => mL.makeTranslation(0, 0.95, z).multiply(mR.makeRotationZ(sw)).multiply(mT.makeTranslation(0, -0.42, 0));
+    const legM = (z, sw) => mL.makeTranslation(0, 0.72, z).multiply(mR.makeRotationZ(sw)).multiply(mT.makeTranslation(0, -0.3, 0));
+    const armM = (z, sw, out) => mL.makeTranslation(0, 1.78, z).multiply(mR.makeRotationZ(sw)).multiply(m4.makeRotationX(out)).multiply(mT.makeTranslation(0, -0.38, 0));
     this.charPos.length = 0; let mkc = 0, susc = 0;
     const write = (i, x, z, yaw, moving, speed, hidden, extraY = 0, roll = 0, squash = 1, pitch = 0, ges = null) => {
       const s = this.slots[i];
-      if (hidden) { if (!s.wasHidden) { for (const k of [...s.parts, 'legL', 'legR', 'phone', ...DOG]) I[k].setMatrixAt(i, ZERO); s.wasHidden = true; } return; }
+      if (hidden) { if (!s.wasHidden) { for (const k of [...s.parts, 'legL', 'legR', 'armL', 'armR', 'phone', ...DOG]) I[k].setMatrixAt(i, ZERO); s.wasHidden = true; } return; }
       s.wasHidden = false; s.x = x; s.z = z;
       if (ges === 'look') yaw += Math.sin(t * 2.2 + i) * 0.9; else if (ges === 'shoe') { squash = 0.72; pitch = 0.35; extraY -= 0.25; }
       else if (ges === 'dance') { const b = t * 7 + i; yaw += Math.sin(b * 0.5) * 1.4; extraY += Math.abs(Math.sin(b)) * 0.55; squash = 1 + Math.sin(b * 2) * 0.08; roll += Math.sin(b * 0.5) * 0.25; moving = true; speed = 3; }
@@ -840,6 +854,9 @@ export class World {
       I.phone.setMatrixAt(i, ges === 'phone' ? m2.multiplyMatrices(mB, LOC.phone) : ZERO);
       I.legL.setMatrixAt(i, m2.multiplyMatrices(mB, legM(0.26, sw)));
       I.legR.setMatrixAt(i, m2.multiplyMatrices(mB, legM(-0.26, -sw)));
+      const up = ges === 'dance' ? Math.PI * 0.8 : speed > 4 ? Math.PI * 0.75 : 0; // bras en l'air quand on danse ou qu'on fuit en panique
+      I.armL.setMatrixAt(i, m2.multiplyMatrices(mB, armM(0.86, -sw * 1.1, -0.35 - up)));
+      I.armR.setMatrixAt(i, m2.multiplyMatrices(mB, armM(-0.86, sw * 1.1, 0.35 + up)));
       if (l.acc === 5) {
         pv.set(x, 0.3 + Math.abs(Math.sin(s.ph * 1.3)) * 0.22, z); sv.set(1, 1, 1); m3.compose(pv, q, sv).multiply(m2.makeTranslation(0.4, 0, 1.6));
         for (const k of DOG) { m4.multiplyMatrices(m3, DLOC[k]); if (k === 'dogTail') m4.multiply(m2.makeRotationY(Math.sin(t * 12 + i) * 0.7)); I[k].setMatrixAt(i, m4); }

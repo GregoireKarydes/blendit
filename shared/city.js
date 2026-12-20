@@ -101,7 +101,7 @@ export function generateCity(seed, opts = {}) {
 
   // ambiance
   const season = g.pick(['printemps', 'ete', 'automne', 'hiver']);
-  const time = g.pick(['matin', 'midi', 'midi', 'soir', 'nuit']);
+  const time = g.pick(['matin', 'midi', 'midi', 'midi', 'soir', 'soir', 'nuit']);
   const weather = g.pick({ printemps: ['clair', 'clair', 'pluie', 'brouillard'], ete: ['clair', 'clair', 'canicule', 'canicule', 'pluie'], automne: ['clair', 'pluie', 'pluie', 'brouillard'], hiver: ['clair', 'neige', 'neige', 'brouillard'] }[season]);
   city.ambiance = { season, time, weather };
 

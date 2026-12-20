@@ -216,3 +216,52 @@ kbd{display:inline-block;min-width:30px;text-align:center;font:900 14px Nunito,s
 .help-btn2{bottom:12px}.prompt2{bottom:44px}.tools2{bottom:40px}.feed2{bottom:96px}
 
 .tag.blue{background:#3A86FF;color:#fff}.goal .g-t.blue{background:#3A86FF;color:#fff}
+
+/* ===================== IDENTITÉ « POLAR CARTOON » =====================
+   Bleu nuit électrique, orange flashy, ruban de police jaune et noir, gros contours,
+   lettrage épais en relief. Tout l'habillage vient d'ici. */
+:root{--ink:#14102E;--night:#1A2A8F;--night2:#2B1673;--orange:#FF7A1A;--orange2:#FFB21E;--tape:#FFD600;--cream:#FFF6E6;--yellow:#FFD600;--red:#FF3D57;--blue:#2F7BFF;--green:#2FE08C;--mut:#C7C3F2}
+html,body{background:var(--night2)}
+.tape{background:repeating-linear-gradient(-45deg,var(--tape) 0 22px,var(--ink) 22px 44px);border-block:4px solid var(--ink);box-shadow:0 6px 0 rgba(0,0,0,.35)}
+.tape-txt{display:inline-block;background:var(--tape);color:var(--ink);font:400 18px/1 "Lilita One",system-ui,sans-serif;letter-spacing:.12em;padding:6px 14px;margin:6px 0;border:3px solid var(--ink)}
+/* accueil : ville en fond, voile bleu nuit, rubans de police en travers */
+#home{background:radial-gradient(120% 90% at 15% 40%,rgba(26,42,143,.88),rgba(43,22,115,.55) 55%,rgba(43,22,115,.15))}
+#home::before,#home::after{content:"";position:fixed;left:-10%;width:120%;height:46px;z-index:2;pointer-events:none;background:repeating-linear-gradient(-45deg,var(--tape) 0 22px,var(--ink) 22px 44px);border-block:4px solid var(--ink);opacity:.95}
+#home::before{top:18px;transform:rotate(-3deg)}#home::after{bottom:26px;transform:rotate(2deg)}
+.logo{font-size:clamp(78px,13vw,168px);letter-spacing:.01em;color:var(--orange2);background:linear-gradient(180deg,#FFE14D 0%,#FFB21E 45%,#FF6A13 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;filter:drop-shadow(0 7px 0 var(--ink)) drop-shadow(0 4px 0 #0A0820) drop-shadow(6px 10px 0 rgba(0,0,0,.35));transform:rotate(-4deg);transform-origin:left center;text-shadow:none}
+.logo span,.logo span:nth-child(n){color:inherit;-webkit-text-fill-color:transparent}
+.tagline{display:inline-block;background:var(--tape);color:var(--ink);-webkit-text-stroke:0;text-shadow:none;padding:6px 16px;border:3px solid var(--ink);transform:rotate(-2deg);box-shadow:4px 4px 0 var(--ink);letter-spacing:.04em}
+.pan{background:linear-gradient(180deg,#22197A,#170F55);border:4px solid var(--ink);border-radius:22px;box-shadow:0 7px 0 var(--ink),0 12px 18px rgba(0,0,0,.35)}
+.btn{border:3px solid var(--ink);border-radius:14px;box-shadow:0 5px 0 var(--ink);transition:transform .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+.btn.yellow,.btn.on{background:var(--tape)}
+.btn.mega{background:linear-gradient(180deg,#FFB21E,#FF6A13);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;border-width:4px;box-shadow:0 8px 0 var(--ink);text-shadow:0 4px 0 var(--ink)}
+.field input{background:#0F0A3A;border-color:var(--ink);border-radius:14px}
+.chip{background:var(--ink);color:var(--tape);border:3px solid var(--tape)}
+.role-card{border:4px solid var(--ink);border-radius:20px;box-shadow:0 7px 0 var(--ink)}
+.role-card .rc-t{font-size:30px;-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;color:#fff;text-shadow:0 3px 0 var(--ink)}
+.role-card.c1{background:linear-gradient(180deg,#FF8A3D,#FF5A1F);color:#fff}
+.role-card.c2{background:linear-gradient(180deg,#4F9BFF,#2F6BFF);color:#fff}
+.role-card.c3{background:var(--tape);color:var(--ink)}.role-card.c3 .rc-t{color:var(--tape)}
+.home-tk{display:none}
+/* HUD : gros autocollants contourés */
+.pill,.goal,.rank2{background:#170F55;border:3px solid var(--ink);box-shadow:0 5px 0 var(--ink);border-radius:16px}
+.pill .num{color:var(--orange2);-webkit-text-stroke:1px var(--ink);paint-order:stroke fill}
+.tag{border:2px solid var(--ink);border-radius:8px;font-family:"Lilita One",system-ui,sans-serif;font-weight:400;letter-spacing:.08em}
+.tag.red{background:var(--orange);color:#fff}.tag.blue{background:var(--blue)}
+.goal .g-t{background:var(--orange);border:2px solid var(--ink)}.goal .g-t.blue{background:var(--blue)}
+.clock{font-size:42px;color:var(--tape);-webkit-text-stroke:3px var(--ink);text-shadow:0 4px 0 var(--ink)}
+.rank2 .r2.me{color:var(--orange2)}
+.act{background:#170F55;border:4px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink);padding:8px 18px 8px 8px}
+.act .key{min-width:48px;height:48px;border-radius:12px;background:linear-gradient(180deg,#FFB21E,#FF6A13);border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);color:#fff;font:400 26px "Lilita One",system-ui,sans-serif;-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill}
+.act b{font:400 20px/1.1 "Lilita One",system-ui,sans-serif;letter-spacing:.02em}
+.act.off{filter:grayscale(.8);opacity:.75}
+.chip2{background:#170F55;border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+.chip2 kbd{background:var(--tape);color:var(--ink);border:2px solid var(--ink)}
+.banner{border:4px solid var(--ink);box-shadow:0 7px 0 var(--ink);transform:translate(-50%,-50%) rotate(-2deg);-webkit-text-stroke:0}
+.banner.info{background:var(--tape);color:var(--ink)}.banner.bad{background:var(--red);color:#fff}
+.help-card{border-width:4px}
+.count .big{color:var(--tape);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 8px 0 var(--ink)}
+.killcam .kc-badge{background:var(--tape);color:var(--ink);border:3px solid var(--ink)}
+#lobby,#end{background:radial-gradient(120% 100% at 50% 30%,rgba(26,42,143,.85),rgba(43,22,115,.7))}
+.count{background:rgba(26,42,143,.35)}
