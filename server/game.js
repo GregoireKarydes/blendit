@@ -307,6 +307,7 @@ export class Game {
     }
   }
   onTool(c, m) {
+    return; // la police n'a plus d'outils : elle observe et arrête (E)
     if (c.mode !== 'foot' || this.t < c.stuck) return;
     const deny = (k) => c.send({ type: 'ev', kind: 'cooldown', a: k, left: r2((c.cd[k] || 0) - this.t) });
     if (m.tool === 'cam') { // caméra : alerte « action suspecte » si un Voyou agit dans son champ
@@ -491,8 +492,7 @@ export class Game {
       for (const p of this.all()) {
         if (p.down && this.t >= p.down.until) this.respawn(p);
         if (p.heat > 0 && this.t - p.heatT > CFG.HEAT_DECAY) { p.heat--; p.heatT = this.t; }
-        // recherché à 3 étoiles ou plus : la police reçoit sa position toutes les quelques secondes, comme dans GTA
-        if (p.role === 'voyou' && !p.down && p.heat >= 3 && this.t >= (p.wantedT || 0)) { p.wantedT = this.t + (p.heat >= 4 ? 4 : 7); this.mark(p, 3); const r = p.heat >= 4 ? 6 : 12; this.toHunter({ type: 'ev', kind: 'alert', x: r2(p.x + (Math.random() - 0.5) * r), z: r2(p.z + (Math.random() - 0.5) * r), r, label: `Recherché ${'★'.repeat(p.heat)}` }); }
+        // (plus d'étoiles de recherche : la police observe)
       }
       if (this.cops().length && this.t >= this.nextDenounceT) { this.nextDenounceT += MODE.DENOUNCE_EVERY; this.denounce(); }
       for (const p of this.players.values()) if (p.brain && !this.ended && !p.down) p.brain.tick(dt, this.t);

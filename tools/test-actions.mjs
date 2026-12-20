@@ -48,30 +48,14 @@ step(2); n = alive((n) => n.id !== g.target?.id); q = npcPos(n, g.t); far(q); tp
 g.message(3, { type: 'act', a: 'arrest' });
 ok(c.score === MODE.ARREST_PTS - MODE.BAVURE_PTS && c.stuck > g.t, 'bavure : −10 et bloqué');
 step(MODE.BAVURE_STUN + MODE.DOWN);
-// 6. piège : le Voyou est bloqué et repéré ; fumigène pour s'en sortir
-tp(c, 500, 500); tp(a, 503, 500); c.cd = {}; g.message(3, { type: 'tool', tool: 'trap' }); ok(g.traps.length === 1, 'piège posé');
-tp(c, 560, 560); g.message(1, { type: 'state', x: 500.3, z: 500, yaw: 0 });
-ok(a.stuck > g.t && g.marks.some((k) => k.aid === a.aid), 'Voyou pris au piège : bloqué et repéré');
-a.cd = {}; g.message(1, { type: 'tool', tool: 'smoke' });
+// 6. fumigène et changement de tenue ; la police n'a plus d'outils
+tp(a, 503, 500); a.cd = {}; a.stuck = g.t + 3; g.mark(a, 5);
+g.message(1, { type: 'tool', tool: 'smoke' });
 ok(a.stuck === 0 && !g.marks.some((k) => k.aid === a.aid) && g.smokes.length === 1, 'fumigène : libéré et plus repéré');
-// 7. changement de tenue
 const look0 = JSON.stringify(a.look); g.message(1, { type: 'tool', tool: 'outfit' });
 ok(JSON.stringify(a.look) !== look0 && box[3].some((m) => m.type === 'look' && m.aid === a.aid), 'nouvelle tenue envoyée à tous');
-step(MODE.OUTFIT_TIME + 0.5);
-// 8. caméra : alerte « action suspecte »
-tp(c, 600, 600); c.cd = {}; g.message(3, { type: 'tool', tool: 'cam' }); tp(c, 700, 700); ok(g.cams.length === 1, 'caméra posée');
-a.cd = {}; tp(a, 604, 600); g.message(1, { type: 'state', x: 604, z: 600, running: true });
-ok(last(3, (m) => m.kind === 'camAlert'), 'la caméra signale quelqu’un qui court');
-// 9. gilet : l'attaque sur la cible rate
-step(1); if (!g.target) step(MODE.NEXT_TARGET + 0.5);
-q = npcPos(g.city.people[g.target.id], g.t); far(q); tp(c, q.x + 1, q.z); c.cd = {}; g.message(3, { type: 'tool', tool: 'vest' });
-ok(g.vest && g.vest.npc === g.target.id, 'gilet glissé à la cible');
-tp(c, q.x + 50, q.z); tp(a, q.x + 0.4, q.z); a.cd = {}; a.stuck = 0; const Tv = g.target.id; g.message(1, { type: 'act', a: 'kill' });
-ok(!g.dead.has(Tv) && a.stuck > g.t, 'le gilet sauve la cible et sonne l’agresseur');
-// 10. leurre : attaquer le sosie piège le Voyou
-step(MODE.VEST_STUN + 0.5); c.cd = {}; q = npcPos(g.city.people[g.target.id], g.t); tp(c, q.x + 2, q.z); g.message(3, { type: 'tool', tool: 'decoy' });
-const dc = g.decoys[0]; ok(!!dc, 'leurre en place'); far(dc); tp(a, dc.x + 0.3, dc.z); a.cd = {}; a.stuck = 0;
-g.message(1, { type: 'act', a: 'kill' }); ok(a.stuck > g.t && !g.decoys.length, 'le Voyou tombe dans le leurre');
+c.cd = {}; tp(c, 600, 600); for (const tool of ['trap', 'cam', 'decoy', 'vest', 'flair']) g.message(3, { type: 'tool', tool });
+ok(!g.traps.length && !g.cams.length && !g.decoys.length && !g.vest, 'la police n’a plus que l’observation et E');
 // 11. pas de Gazette pendant la partie
 step(60); ok(!box[1].some((m) => m.type === 'news'), 'plus de Gazette pendant la partie');
 console.log(fails ? fails + ' échec(s)' : 'tout est bon');

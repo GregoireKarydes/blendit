@@ -217,15 +217,20 @@ export class World {
     lampPos.forEach(([x, z], k) => { this.lampEW.setMatrixAt(k, m4.makeTranslation(x, 6.15, z)); this.lampNS.setMatrixAt(k, m4.makeTranslation(x, 5.3, z)); });
     G.add(this.lampEW, this.lampNS);
     // feux bien visibles : bandes d'arrêt colorées au sol pour les voitures, passages piétons qui passent au vert ou au rouge
-    const bars = [], walks = [];
+    const bars = [], walks = [], dots = [];
     for (let a = 0; a <= N - 1; a++) for (let b = 0; b <= N; b++) {
       const X = Kf(a), Z = Kf(b); if (rv && inRiver(Z) && !rv.bridges.includes(a)) continue;
       bars.push([X - 10.2, Z, 0, 'ew'], [X + 10.2, Z, 0, 'ew'], [X, Z - 10.2, Math.PI / 2, 'ns'], [X, Z + 10.2, Math.PI / 2, 'ns']);
-      walks.push([X, Z - 7.6, 0, 'ns'], [X, Z + 7.6, 0, 'ns'], [X - 7.6, Z, Math.PI / 2, 'ew'], [X + 7.6, Z, Math.PI / 2, 'ew']);
+      // passages piétons : deux fins liserés de couleur de part et d'autre des bandes blanches, et une pastille lumineuse à chaque bout
+      for (const [x, z, r, ax] of [[X, Z - 7.6, 0, 'ns'], [X, Z + 7.6, 0, 'ns'], [X - 7.6, Z, Math.PI / 2, 'ew'], [X + 7.6, Z, Math.PI / 2, 'ew']]) {
+        const ox = Math.sin(r) * 1.75, oz = Math.cos(r) * 1.75, ex = Math.cos(r) * 5.6, ez = -Math.sin(r) * 5.6;
+        walks.push([x + ox, z + oz, r, ax], [x - ox, z - oz, r, ax]); dots.push([x + ex, z + ez, 0, ax], [x - ex, z - ez, 0, ax]);
+      }
     }
     const mk = (geo, list, op) => { const m = new THREE.InstancedMesh(geo, basic('#ffffff', { transparent: true, opacity: op, depthWrite: false }), list.length); const q = new THREE.Matrix4(); list.forEach(([x, z, r], k) => m.setMatrixAt(k, q.makeRotationY(r).setPosition(x, 0.09, z))); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3); G.add(m); return m; };
-    this.stopBars = { m: mk(new THREE.BoxGeometry(0.8, 0.06, 11.5), bars, 0.95), list: bars };
-    this.walkLights = { m: mk(new THREE.PlaneGeometry(10, 3).rotateX(-Math.PI / 2), walks, 0.32), list: walks };
+    this.stopBars = { m: mk(new THREE.BoxGeometry(0.3, 0.05, 11), bars, 0.75), list: bars };
+    this.walkLights = { m: mk(new THREE.PlaneGeometry(10, 0.22).rotateX(-Math.PI / 2), walks, 0.85), list: walks };
+    this.walkDots = { m: mk(new THREE.CircleGeometry(0.45, 16).rotateX(-Math.PI / 2), dots, 1), list: dots };
     this.streetLamps();
     this.traffic();
     for (const c in batches) {
@@ -775,7 +780,8 @@ export class World {
       const key = (L.ew ? 1 : 0) + (L.ewAmber ? 2 : 0) + (L.ns ? 4 : 0) + (L.nsAmber ? 8 : 0);
       if (key !== this.lightKey) { this.lightKey = key;
         this.stopBars.list.forEach((b, k) => this.stopBars.m.setColorAt(k, c.set(col(b[3])))); this.stopBars.m.instanceColor.needsUpdate = true;
-        this.walkLights.list.forEach((b, k) => this.walkLights.m.setColorAt(k, c.set(walk(b[3])))); this.walkLights.m.instanceColor.needsUpdate = true; }
+        this.walkLights.list.forEach((b, k) => this.walkLights.m.setColorAt(k, c.set(walk(b[3])))); this.walkLights.m.instanceColor.needsUpdate = true;
+        this.walkDots.list.forEach((b, k) => this.walkDots.m.setColorAt(k, c.set(walk(b[3])))); this.walkDots.m.instanceColor.needsUpdate = true; }
     }
     this.lampNS.material.color.set(L.ns ? '#38E54D' : L.nsAmber ? '#FFB703' : '#FF3B3B');
   }
