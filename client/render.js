@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { CFG } from '/shared/config.js';
 import { Kf, npcPos, lights, BANDS, rectPos, clearOrbit, occluded, busPos, wcNpcBusy } from '/shared/city.js';
 import { makeRng } from '/shared/rng.js';
+import { kit, kitMaterial } from './assets.js';
 
 const { B, R, S } = CFG;
 let N = 8, WX = 266, ZMAX = 304, CC = (N * S - R) / 2, TH = null;
@@ -37,7 +38,9 @@ const nonIdx = (g) => (g.index ? g.toNonIndexed() : g);
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 const Tm = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 
-let rnd, pick, rr, G, batches, inks, anims;
+let rnd, pick, rr, G, batches, inks, anims, kits;
+// modèle 3D du pack KayKit, posé par instances (regroupées à la fin de la construction)
+function kput(name, x, y, z, ry, sx, sy, sz) { const K = kit(name); if (!K) return false; (kits[name] || (kits[name] = [])).push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(sx, sy ?? sx, sz ?? sx))); return true; }
 function mx(x, y, z, ry = 0, rz = 0) { return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1)); }
 function put(geo, color, m, ink) {
   const g = nonIdx(geo); g.applyMatrix4(m); g.computeVertexNormals(); (batches[color] || (batches[color] = [])).push(g);
@@ -67,7 +70,16 @@ const dbox = (w, h, d, c, p, x, y, z) => { const m = Math.min(w, h, d), r = m > 
 
 // ---------- véhicules ----------
 const wheelCache = {};
+const KCAR = { sedan: 'car_sedan', taxi: 'car_taxi', compact: 'car_hatchback', van: 'car_stationwagon', sport: 'car_sedan', pickup: 'car_stationwagon' };
 export function carModel(type, color, opt = {}) {
+  const kn = opt.police ? 'car_police' : KCAR[type], K = kn && kit(kn);
+  if (K) { // voiture du pack KayKit, à la taille des nôtres
+    const g = new THREE.Group(), len = { compact: 3.6, van: 4.9 }[type] || 4.5, s = len / K.size.x, m = new THREE.Mesh(K.geo, kitMaterial());
+    m.scale.setScalar(s); m.castShadow = true; g.add(m); g.userData.len = len; return g;
+  }
+  return carModel0(type, color, opt);
+}
+function carModel0(type, color, opt = {}) {
   const g = new THREE.Group(); let len = 4.5, wr = 0.48, wx = [1.45, -1.45], wz = 1.05, ly = 1.1; const glass = '#BDE7FF';
   if (type === 'compact') { len = 3.5; dbox(3.5, 1.1, 2.0, color, g, 0, 0.95, 0); dbox(2.0, 1.0, 1.85, glass, g, -0.1, 1.95, 0); dbox(2.1, 0.22, 1.95, color, g, -0.1, 2.5, 0); wx = [1.1, -1.1]; wz = 0.95; }
   else if (type === 'van' || type === 'icecream') {
@@ -168,7 +180,7 @@ export class World {
     const g = makeRng(city.seed ^ 0x2545f491); rnd = g.r; pick = g.pick; rr = g.range;
     if (G) { this.scene.remove(G); G.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
     G = new THREE.Group(); this.scene.add(G); this.G = G;
-    batches = {}; inks = []; anims = []; this.anims = anims; this.eventProps = []; this.lampHeads = [];
+    batches = {}; inks = []; kits = {}; anims = []; this.anims = anims; this.eventProps = []; this.lampHeads = [];
     this.applyAmbiance(A);
     const { type, land } = city;
     // bitume (découpé autour de la rivière, sauf sur les ponts)
@@ -242,7 +254,8 @@ export class World {
       const m = new THREE.Mesh(mergeGeometries(batches[c]), mat); m.castShadow = c !== 'glow'; m.receiveShadow = true; G.add(m);
     }
     G.add(new THREE.Mesh(mergeGeometries(inks), INK));
-    batches = null; inks = null;
+    for (const name in kits) { const K = kit(name), L = kits[name], m = new THREE.InstancedMesh(K.geo, kitMaterial(), L.length); L.forEach((M, k) => m.setMatrixAt(k, M)); m.castShadow = m.receiveShadow = true; G.add(m); }
+    batches = null; inks = null; kits = null;
     for (let k = 0; k < 4; k++) {
       const b = new THREE.Group(); b.position.set(rr(WX + 20, WX + 64), -0.6, rr(10, ZMAX - 14)); b.rotation.y = rnd() * 6; G.add(b);
       dbox(9, 1.6, 3.4, '#FFFFFF', b, 0, 0.4, 0); dbox(9.2, 0.45, 3.6, pick(['#E63946', '#3A86FF', '#FFBE0B']), b, 0, 0.9, 0); dbox(3, 2, 2.6, '#1D3557', b, -1.5, 2.2, 0);
@@ -304,7 +317,7 @@ export class World {
     for (let i = 0; i < N - 1; i++) for (let j = 0; j < N; j++) {
       const t = this.city.type[i][j]; if (t === 'eau' || t === 'riviere') continue;
       for (const [x, z] of [[i * S + B / 2, j * S + 0.4], [i * S + B / 2, j * S + B - 0.4], [i * S + 0.4, j * S + B / 2], [i * S + B - 0.4, j * S + B / 2]]) {
-        cy(0.13, 0.16, 5, 6, '#2D2A4A', x, 2.5, z); heads.push([x, z]);
+        if (!kput('streetlight', x, 0.3, z, Math.abs(z - (j * S + B / 2)) > 5 ? (z < j * S + B / 2 ? Math.PI / 2 : -Math.PI / 2) : (x < i * S + B / 2 ? Math.PI : 0), 5.6 / kit('streetlight')?.size.y || 1)) cy(0.13, 0.16, 5, 6, '#2D2A4A', x, 2.5, z); heads.push([x, z]);
       }
     }
     const on = TH.night || TH.dusk;
@@ -342,6 +355,17 @@ export class World {
     if (lay === 1) lots = [[x0 + 3, z0 + 3, 20, 20]];
     else if (lay === 2) lots = rnd() < 0.5 ? [[x0 + 3, z0 + 3, 9.6, 20], [x0 + 13.4, z0 + 3, 9.6, 20]] : [[x0 + 3, z0 + 3, 20, 9.6], [x0 + 3, z0 + 13.4, 20, 9.6]];
     else lots = [[x0 + 3, z0 + 3, 9.6, 9.6], [x0 + 13.4, z0 + 3, 9.6, 9.6], [x0 + 3, z0 + 13.4, 9.6, 9.6], [x0 + 13.4, z0 + 13.4, 9.6, 9.6]];
+    if (kit('building_C')) {
+      const tall = ['building_C', 'building_D', 'building_G', 'building_H'], low = ['building_A', 'building_B', 'building_E', 'building_F'];
+      for (const [lx, lz, w, d] of lots) {
+        const nx = Math.max(1, Math.round(w / 9.6)), nz = Math.max(1, Math.round(d / 9.6)), tw = w / nx, td = d / nz;
+        for (let a = 0; a < nx; a++) for (let b = 0; b < nz; b++) {
+          const name = rnd() < 0.65 ? pick(tall) : pick(low), K = kit(name), s0 = Math.min(tw, td) * 0.92 / 2;
+          kput(name, lx + tw * (a + 0.5), 0.3, lz + td * (b + 0.5), Math.floor(rnd() * 4) * Math.PI / 2, s0, s0 * rr(1.0, name.includes('C') || name.includes('D') || name.includes('G') || name.includes('H') ? 1.9 : 1.3), s0);
+        }
+      }
+      return;
+    }
     for (const [lx, lz, w, d] of lots) {
       const h = rr(16, 40) * (lay === 1 ? 1.15 : 1), c = pick(glass), tx = lx + w / 2, tz = lz + d / 2;
       bx(w - 0.8, h, d - 0.8, c, tx, 0.3 + h / 2, tz);

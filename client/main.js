@@ -1,5 +1,6 @@
 // Écrans (accueil, salon, jeu, fin) et connexion au serveur.
 import { World } from './render.js';
+import { loadKit } from './assets.js';
 import { Play } from './play.js';
 import { Replay } from './replay.js';
 import { MenuScene } from './menu.js';
@@ -135,6 +136,7 @@ function renderEnd(m) {
 }
 
 world = new World($('view'));
+await Promise.race([loadKit(), new Promise((r) => setTimeout(r, 8000))]); // modèles 3D (immeubles, voitures…) ; sinon formes simples
 const menu = new MenuScene(world);
 show('home');
 // accroches qui défilent, pseudo au hasard, Gazette de l'accueil, bouton son

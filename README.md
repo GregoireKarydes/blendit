@@ -151,3 +151,7 @@ Tests : `node tools/test-actions.mjs` (règles du mode), `node tools/simulate.mj
 ### Sensations « GTA »
 
 Vue de dessus inclinée. Étoiles de recherche ★ pour les Voyous : les témoins les font monter, et à partir de 3 étoiles la police reçoit ta position régulièrement. Gros tampons « CIBLE ÉLIMINÉE ! », « ÉLIMINÉ », « ARRÊTÉ » (écran en noir et blanc pendant qu'on est hors jeu). Les passants crient en fuyant. Une radio s'annonce quand on monte en voiture. `E` vise la personne devant soi. Gestes : 1 téléphone, 2 regarder, 3 lacet, 4 danser, 5 saluer, 6 s'asseoir.
+
+### Modèles 3D
+
+Les immeubles du centre, les voitures et les réverbères viennent du pack **KayKit City Builder Bits** de Kay Lousberg (licence CC0, www.kaylousberg.com), dans `client/kaykit/`. S'ils ne se chargent pas, le jeu retombe sur ses formes simples.
