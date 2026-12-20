@@ -283,8 +283,43 @@ export function generateCity(seed, opts = {}) {
     parked.push({ id: parked.length, x, z, yaw, type, color: type === 'taxi' ? '#FFD23F' : type === 'icecream' ? '#F7A8C8' : g.pick(COLS) });
   }
   city.parked = parked;
+  // ---------- mobilier qu'on peut utiliser ----------
+  // lignes de bus : allers-retours sur une rue horizontale, arrêts des deux côtés
+  const lines = [...Array(N - 1).keys()].map((k) => k + 1).filter((k) => !city.river || (k !== city.river.j && k !== city.river.j + 1));
+  city.buses = []; city.stops = [];
+  const nLines = Math.min(lines.length, N >= 7 ? 2 : 1);
+  for (let l = 0; l < nLines; l++) {
+    const k = lines.splice(g.int(0, lines.length - 1), 1)[0], z = Kf(k), last = N - 2;
+    const xs = [0, Math.round(last / 2), last].map((i) => i * S + B / 2); // arrêts au milieu des pâtés, sur le trottoir
+    for (const x of xs) for (const side of [1, -1]) city.stops.push({ id: city.stops.length, x, z: z + side * 7.4, side, line: z });
+    const legs = []; let t = 0; const V = 7.5, D = 7; // vitesse et temps d'arrêt
+    const route = [[xs[0], 1], [xs[1], 1], [xs[2], -1], [xs[1], -1]]; // départ, arrêts, demi-tour
+    for (let q = 0; q < route.length; q++) {
+      const [xa, dir] = route[q], xb = route[(q + 1) % route.length][0];
+      legs.push({ t0: t, t1: t + D, xa, xb: xa, dir, stop: xa }); t += D;
+      const nd = xb > xa ? 1 : -1; legs.push({ t0: t, t1: t + Math.abs(xb - xa) / V, xa, xb, dir: nd, stop: null }); t += Math.abs(xb - xa) / V;
+    }
+    for (let b = 0; b < 2; b++) city.buses.push({ id: city.buses.length, line: z, legs, P: t, off: b * t / 2 + g.range(0, 6), color: ['#E63946', '#2F7BFF', '#FFB21E'][(l + b) % 3] });
+  }
+  // toilettes publiques (sanisettes) au coin de quelques pâtés de maisons
+  city.toilets = [];
+  for (let k = 0, tries = 0; k < Math.max(3, N - 2) && tries < 60; tries++) {
+    const bi = g.int(0, N - 3), bj = g.int(0, N - 1), s = g.range(3, B - 6) + g.int(0, 3) * (B - 3);
+    const blk = { x0: bi * S, z0: bj * S, dir: 1 }, door = perimPos({ ...blk, lane: 1.3 }, s), box = perimPos({ ...blk, lane: 3.4 }, s);
+    if (walkBlocked(city, door.x, door.z) || city.toilets.some((w) => Math.hypot(w.x - box.x, w.z - box.z) < 40) || city.stops.some((st) => Math.hypot(st.x - door.x, st.z - door.z) < 8)) continue;
+    city.toilets.push({ id: k++, x: box.x, z: box.z, dx: door.x, dz: door.z, yaw: Math.atan2(-(door.z - box.z), door.x - box.x), P: g.range(40, 70), a: g.range(0, 40), len: g.range(8, 16) });
+  }
   return city;
 }
+// où est le bus à l'instant t (fonction pure, identique sur le serveur et chez tous les joueurs)
+export function busPos(bus, t) {
+  const u = (((t + bus.off) % bus.P) + bus.P) % bus.P;
+  const L = bus.legs.find((l) => u >= l.t0 && u < l.t1) || bus.legs[0];
+  const k = L.t1 > L.t0 ? (u - L.t0) / (L.t1 - L.t0) : 0, x = L.xa + (L.xb - L.xa) * k;
+  return { x, z: bus.line + L.dir * 2.6, yaw: L.dir > 0 ? 0 : Math.PI, dir: L.dir, stopX: L.stop, side: L.dir, leave: L.stop != null ? L.t1 - u : 0 };
+}
+// un passant occupe-t-il ces toilettes ? (fonction pure : les joueurs ne peuvent pas savoir qui est dedans)
+export function wcNpcBusy(w, t) { const u = (((t + w.a) % w.P) + w.P) % w.P; return u < w.len; }
 
 // Les événements en cours et à venir, pour l'affichage
 export function cityEvents(city, t) {

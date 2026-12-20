@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CFG } from '/shared/config.js';
-import { Kf, npcPos, lights, BANDS, rectPos, clearOrbit, occluded } from '/shared/city.js';
+import { Kf, npcPos, lights, BANDS, rectPos, clearOrbit, occluded, busPos, wcNpcBusy } from '/shared/city.js';
 import { makeRng } from '/shared/rng.js';
 
 const { B, R, S } = CFG;
@@ -719,13 +719,17 @@ export class World {
       this.npcCars.push({ g, type, len: g.userData.len, axis, line, dir, pos, lo, hi, lane, v: 5, vmax: opts.vmax || (type === 'bus' || type === 'truck' ? rr(6.5, 8.5) : rr(8.5, 12)), stops: opts.stops, stopT: 0 });
     };
     for (let n = 0; n < Math.round(40 * dens); n++) add(pick(TY), { police: n < 2 });
-    // bus avec leurs arrêts
-    this.busStops = [];
-    for (let k = 0; k < 2 + (N > 8 ? 1 : 0); k++) {
-      const line = pick(hL.slice(1, -1)), stops = [rr(30, WX * 0.45), rr(WX * 0.55, WX - 40)];
-      for (const x of stops) for (const side of [1, -1]) { this.busStops.push([x, line + side * 7.6]); bx(4, 2.6, 0.2, '#BDE7FF', x, 1.6, line + side * 8.6, 0, false); bx(4.4, 0.25, 1.6, '#3D5A80', x, 3, line + side * 8, 0, false); bx(0.8, 2.2, 0.15, '#FFD23F', x + 2.6, 1.4, line + side * 7.4, 0, false); }
-      for (let q = 0; q < 2; q++) add('bus', { axis: 'x', line, stops, vmax: 8 });
-    }
+    // bus (fonction pure du temps, partagée avec le serveur : on peut les prendre) et leurs abribus
+    this.busesR = this.city.buses.map((b) => { const g = carModel('bus', b.color); G.add(g); return { b, g }; });
+    for (const st of this.city.stops) { const z = st.z + st.side * 1.0; bx(4, 2.6, 0.2, '#BDE7FF', st.x, 1.6, z + st.side * 0.9, 0, false); bx(4.4, 0.25, 1.6, '#3D5A80', st.x, 3, z + st.side * 0.3, 0, false); bx(0.8, 2.2, 0.15, '#FFD23F', st.x + 2.6, 1.4, st.z, 0, false); bx(1.6, 0.6, 0.12, '#2F7BFF', st.x + 2.6, 2.8, st.z, 0, false); }
+    // toilettes publiques : cabine arrondie, porte, voyant OCCUPÉ / LIBRE
+    this.wcR = this.city.toilets.map((w) => {
+      const g = new THREE.Group(); g.position.set(w.x, 0.3, w.z); g.rotation.y = w.yaw; G.add(g);
+      dmesh(new RoundedBoxGeometry(3.2, 3.4, 3.2, 2, 0.7), null, '#9AD1C3', g, 0, 1.7, 0); dbox(0.3, 2.4, 1.5, '#3D5A80', g, 1.62, 1.3, 0);
+      dbox(0.2, 0.5, 2.4, '#F4F1E8', g, 1.7, 3.05, 0);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), basic('#2FE08C')); lamp.position.set(1.85, 2.75, 0.95); g.add(lamp);
+      return { w, g, lamp };
+    });
     // vélos et trottinettes au bord des voies
     const bikeN = Math.round((A.weather === 'pluie' || A.weather === 'neige' ? 6 : 16) * (N / 8));
     for (let n = 0; n < bikeN; n++) { const tp = rnd() < 0.5 ? 'bike' : 'scooter'; add(tp, { lane: 4.6, model: this.twoWheeler(tp), vmax: tp === 'bike' ? rr(4, 5.5) : rr(5, 6.5) }); }
@@ -1102,6 +1106,11 @@ export class World {
   // photo de l'écran (pour la une de la Gazette)
   capture() { try { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/jpeg', 0.85); } catch { return null; } }
   // flèche au sol qui pointe vers la cible
+  // bus et voyants des toilettes, à chaque image
+  tickProps(t, wcOcc) {
+    for (const R of this.busesR || []) { const q = busPos(R.b, t); R.g.position.set(q.x, 0.3, q.z); R.g.rotation.y = q.yaw; }
+    for (const R of this.wcR || []) { const busy = wcOcc.has(R.w.id) || wcNpcBusy(R.w, t); R.lamp.material.color.set(busy ? '#FF3D57' : '#2FE08C'); }
+  }
   tickBarriers(L, dt, t) {
     const B = this.barriers, q = new THREE.Matrix4(), r = new THREE.Matrix4(), e = new THREE.Euler();
     B.list.forEach((b, k) => {

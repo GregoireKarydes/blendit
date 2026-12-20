@@ -67,6 +67,18 @@ if (!witnesses && !g.nearWater(q.x, q.z, MODE.PUSH_WATER)) { tp(a, q.x + 0.4, q.
   ok(box[3].some((m) => m.kind === 'kill' && m.quiet) && !box[3].some((m) => m.kind === 'alert'), 'meurtre discret : pas d’alerte tout de suite');
   step(MODE.DISCOVER + 0.3); ok(box[3].some((m) => m.kind === 'discover'), 'le corps est découvert ' + MODE.DISCOVER + ' s plus tard'); }
 else console.log('--   (cible entourée de témoins : test du meurtre discret sauté)');
+// 12. bus : monter à un arrêt quand le bus est là, descendre au suivant
+{ const { busPos } = await import('../shared/city.js'); a.stuck = 0; a.down = null; a.mode = 'foot';
+  let st = null, tries = 0; while (!st && tries++ < 400) { step(0.5); for (const s2 of g.city.stops) if (g.city.buses.some((b) => { const q = busPos(b, g.t); return q.stopX === s2.x && q.side === s2.side && q.leave > 1; })) { st = s2; break; } }
+  tp(a, st.x, st.z); g.message(1, { type: 'act', a: 'bus' }); ok(a.mode === 'bus', 'monter dans le bus à l’arrêt');
+  const x0 = a.x; step(12); ok(Math.abs(a.x - x0) > 5, 'le bus emmène le joueur (' + Math.round(Math.abs(a.x - x0)) + ' m)');
+  let k = 0; while (a.mode === 'bus' && k++ < 120) { step(0.5); g.message(1, { type: 'act', a: 'busout' }); } ok(a.mode === 'foot', 'descendre à l’arrêt suivant'); }
+// 13. toilettes : se cacher, puis quelqu'un ouvre la porte
+{ const { wcNpcBusy } = await import('../shared/city.js'); const w = g.city.toilets.find((w2) => !wcNpcBusy(w2, g.t) && !wcNpcBusy(w2, g.t + 2)) || g.city.toilets[0];
+  let k = 0; while (wcNpcBusy(w, g.t) && k++ < 200) step(0.5);
+  tp(a, w.dx, w.dz); g.message(1, { type: 'act', a: 'wc', id: w.id }); ok(a.mode === 'wc', 'se cacher dans les toilettes');
+  tp(b, w.dx + 0.5, w.dz); b.down = null; b.mode = 'foot'; b.stuck = 0; g.message(2, { type: 'act', a: 'wcopen', id: w.id });
+  ok(a.mode === 'foot' && box[1].some((m) => m.kind === 'wcopen' && m.who === 'player'), 'un autre ouvre la porte : démasqué et sorti'); }
 // 11. pas de Gazette pendant la partie
 step(60); ok(!box[1].some((m) => m.type === 'news'), 'plus de Gazette pendant la partie');
 console.log(fails ? fails + ' échec(s)' : 'tout est bon');

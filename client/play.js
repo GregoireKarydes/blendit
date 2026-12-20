@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CFG, MODE } from '/shared/config.js';
 import * as A from './audio.js';
 import * as V from './voice.js';
-import { carBlocked, occluded, clearOrbit, lights, generateCity, npcPos, walkBlocked, stepCar, isWater, ambianceText } from '/shared/city.js';
+import { busPos, wcNpcBusy, carBlocked, occluded, clearOrbit, lights, generateCity, npcPos, walkBlocked, stepCar, isWater, ambianceText } from '/shared/city.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (s) => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -69,6 +69,9 @@ export class Play {
     }
     if (m.type === 'you') {
       this.mode = m.mode;
+      if (m.mode === 'bus') { this.bus = m.bus; this.car = null; this.flash('Dans le bus : personne ne te voit. E pour descendre au prochain arrêt', 'info'); return; }
+      if (m.mode === 'wc') { this.wc = m.wc; this.wcUntil = this.t + m.left; this.car = null; this.flash('Caché dans les toilettes… mais quelqu’un peut ouvrir', 'info'); return; }
+      this.bus = null; this.wc = null;
       if (m.mode === 'car') { this.carId = m.carId; this.car = { ...m.car }; const R = ['BLENDIT FM · « que des tubes, zéro témoin »', 'RADIO PANIQUE · infos trafic et faits divers', 'JAZZ CAMBRIOLE · pour les braquages tranquilles', 'K-POUET · la radio qui klaxonne']; this.flash('📻 ' + R[Math.floor(Math.random() * R.length)], 'info'); }
       else { this.carId = null; this.car = null; this.x = m.x; this.z = m.z; if (m.jump) this.jumpAnim = this.t; }
       return;
@@ -114,7 +117,8 @@ export class Play {
       case 'arrest': A.play('siren', m.x, m.z); w.poof(m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: 'MENOTTES !', until: this.t + 2.5, t0: this.t, bg: '#3A86FF', big: true, comic: true }); this.addFeed(m.text, 'alert'); this.remote.delete(m.aid); break;
       case 'tooLate': this.flash('TROP TARD !', 'bad'); this.addFeed(m.text); A.play('scratch'); setTimeout(() => A.play('toolate'), 350);
         this.pops.push({ x: m.x, z: m.z, text: 'TROP TARD !', until: this.t + 2.5, t0: this.t, bg: '#FF5A5F', big: true, comic: true }); break;
-      case 'sound': A.play(m.s, m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: m.s === 'horn' ? 'POUET POUET !' : 'FIIIUUU !', until: this.t + 1.2, t0: this.t, bg: '#F4F1E8', big: true, comic: true }); break;
+      case 'sound': if (m.s === 'bus' || m.s === 'door' || m.s === 'flush') { A.play(m.s === 'bus' ? 'horn' : m.s === 'door' ? 'click' : 'whoosh', m.x, m.z, 0.7); if (m.s === 'flush') this.pops.push({ x: m.x, z: m.z, text: 'CHHHHHH !', until: this.t + 1.4, t0: this.t, bg: '#BDE7FF', big: true, comic: true }); break; }
+        A.play(m.s, m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: m.s === 'horn' ? 'POUET POUET !' : 'FIIIUUU !', until: this.t + 1.2, t0: this.t, bg: '#F4F1E8', big: true, comic: true }); break;
       case 'points': if (m.big && m.pts > 0) { this.punch = 1; w.shake = Math.max(w.shake, 0.35); this.stamp(/cible éliminée/.test(m.label) ? 'CIBLE ÉLIMINÉE !' : /Arrêté/.test(m.label) ? 'ARRESTATION !' : 'JACKPOT !', '+' + m.pts + ' · ' + m.label.split(' · ')[0], 'win'); }
         A.play(m.pts > 0 ? (m.big ? 'bigcoin' : 'coin') : m.pts < 0 ? 'bad' : 'click'); this.pops.push({ x: m.x, z: m.z, text: (m.pts > 0 ? '+' + m.pts + ' · ' : m.pts < 0 ? m.pts + ' · ' : '') + m.label, until: this.t + 2.6, t0: this.t, big: m.big, bad: m.pts < 0 });
         this.addFeed((m.pts ? (m.pts > 0 ? '+' : '') + m.pts + ' · ' : '') + m.label); break;
@@ -135,6 +139,7 @@ export class Play {
         break;
       case 'boom': A.play('boom', m.x, m.z, 1.2); w.explosion(m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: sfx('bombe'), until: this.t + 2, t0: this.t, bg: '#FF9F1C', big: true, comic: true }); break;
       case 'splash': w.splash(m.x, m.z); break;
+      case 'wcopen': A.play(m.who === 'empty' ? 'click' : 'scratch', m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: m.who === 'player' ? 'OH PARDON !' : m.who === 'npc' ? 'C’EST OCCUPÉ !!' : 'personne…', until: this.t + 2, t0: this.t, bg: '#FFF6E6', big: m.who !== 'empty', comic: true }); break;
       case 'miss': A.play('bad'); this.flash(`Raté : innocent. Menottes indisponibles ${m.left} s (personne ne le sait)`, 'bad'); break;
       case 'scene': if (this.cop) setTimeout(() => { // photo de la scène, gardée à droite de l'écran
           try { const img = w.photo(m.x, m.z); (this.scenes = this.scenes || []).unshift({ img, t: this.t, w: m.w, found: m.found, x: m.x, z: m.z }); this.scenes = this.scenes.slice(0, 3); A.play('click'); } catch (e) { console.error(e); } }, m.found ? 50 : 350);
@@ -228,6 +233,7 @@ export class Play {
     const a = this.main; if (!a || a.off) return;
     if (a.a === 'exit') return this.send({ type: 'act', a: this.car && Math.abs(this.car.speed) > 3 ? 'jump' : 'exit' });
     if (a.a === 'enter') return this.send({ type: 'act', a: 'enter', carId: a.carId, x: this.x, z: this.z });
+    if (['bus', 'busout', 'wc', 'wcout', 'wcopen'].includes(a.a)) return this.send({ type: 'act', a: a.a, id: a.id });
     if (a.a === 'arrest') return this.send({ type: 'act', a: 'arrest', x: this.x, z: this.z, tx: this.aim?.x, tz: this.aim?.z });
     if (a.a === 'kill') { this.lunge = this.t; return this.send({ type: 'act', a: 'kill', useItem, x: this.x, z: this.z, tx: this.aim?.x, tz: this.aim?.z }); } // un coup sec, puis on file
     this.holdE = { t0: this.t, a: a.a, key, useItem, need: a.a === 'arrest' ? MODE.FRISK_HOLD : MODE.HOLD, aim: this.aim ? { ...this.aim } : null };
@@ -305,7 +311,7 @@ export class Play {
     if (this.me && !down) {
       const jt = t - this.jumpAnim, jumping = jt >= 0 && jt < 0.7;
       const lg = this.lunge != null && t - this.lunge < 0.25 ? Math.sin((t - this.lunge) / 0.25 * Math.PI) * 0.9 : 0; // petit bond en avant pour le coup de couteau
-      chars.push({ aid: this.me.aid, look: this.me.look, x: this.x + Math.cos(this.yaw) * lg, z: this.z - Math.sin(this.yaw) * lg, yaw: this.yaw, moving: this.moving, running: this.running, hidden: this.mode === 'car', self: true, ges: this.ges,
+      chars.push({ aid: this.me.aid, look: this.me.look, x: this.x + Math.cos(this.yaw) * lg, z: this.z - Math.sin(this.yaw) * lg, yaw: this.yaw, moving: this.moving, running: this.running, hidden: this.mode !== 'foot', self: true, ges: this.ges,
         y: jumping ? Math.sin(jt / 0.7 * Math.PI) * 2.2 : 0, roll: jumping ? jt / 0.7 * Math.PI * 2 : 0 });
     }
     if (S) {
@@ -316,6 +322,7 @@ export class Play {
       w.syncCars(cars, t, null);
       // barrières : celui qui conduit signale la casse au serveur, qui la montre à tout le monde
       if (this.car && Math.abs(this.car.speed) > 3) for (const b of w.smashBarriers([{ x: this.car.x, z: this.car.z, speed: this.car.speed }], t)) { const k = w.barriers.list.indexOf(b); if (k !== this.lastSmash || t - (this.lastSmashT || 0) > 2) { this.lastSmash = k; this.lastSmashT = t; this.send({ type: 'act', a: 'smash', b: k }); } }
+      w.tickProps(t, new Set(S.wc || []));
       w.setProps({ cams: S.cams || [], crates: S.crates || [], traps: S.traps || [], camR: MODE.CAM_R }, this.cop);
       for (const s of S.smokes || []) w.smokeCloud(s[0], s[1], MODE.SMOKE_R * Math.min(1, (MODE.SMOKE_TIME - s[2]) * 3 + 0.3), dt);
     }
@@ -369,6 +376,8 @@ export class Play {
       A.setEngine(false);
       const fw = (up ? 1 : 0) - (dn ? 1 : 0), st = (rt ? 1 : 0) - (lf ? 1 : 0), h = this.camH;
       let dx = Math.cos(h) * fw + Math.sin(h) * st, dz = -Math.sin(h) * fw + Math.cos(h) * st;
+      if (this.mode === 'bus' && this.bus != null) { const q = busPos(this.city.buses[this.bus], t); this.x = q.x; this.z = q.z; dx = dz = 0; }
+      if (this.mode === 'wc') dx = dz = 0;
       if ((dx || dz) && !stuck) {
         const l = Math.hypot(dx, dz); dx /= l; dz /= l;
         const sp = this.running ? CFG.RUN : CFG.WALK, nx = this.x + dx * sp * dt, nz = this.z + dz * sp * dt;
@@ -386,6 +395,8 @@ export class Play {
     this.main = null; this.aim = null;
     if (this.mode === 'car' && this.car) { this.main = { a: 'exit', label: 'Descendre (ou sauter si tu roules vite)', sub: this.cop ? '' : 'Fonce sur la cible pour l’écraser' }; return; }
     if (!S) return;
+    if (this.mode === 'bus' && this.bus != null) { const q = busPos(this.city.buses[this.bus], t); this.main = q.stopX != null ? { a: 'busout', label: 'Descendre du bus', sub: `Le bus repart dans ${Math.ceil(q.leave)} s` } : { a: 'busout', label: 'Dans le bus…', sub: 'Attends le prochain arrêt', off: true }; return; }
+    if (this.mode === 'wc') { this.main = { a: 'wcout', label: 'Sortir des toilettes', sub: `Sortie forcée dans ${Math.max(0, Math.ceil(this.wcUntil - t))} s` }; return; }
     const tq = this.targetPos(t), range = (this.cop ? MODE.ARREST_RANGE : MODE.KILL_RANGE) + 1;
     // on vise la personne devant soi (la plus proche dans l'axe du regard)
     let v = null, vs = 1e9; const fx = Math.cos(this.yaw), fz = -Math.sin(this.yaw);
@@ -394,6 +405,14 @@ export class Play {
     for (const c of this.world.charPos) if (c.kind === 'npc' || c.kind === 'aid') { if (tq && c.kind === 'npc' && c.id === this.contract.target) continue; consider(c.x, c.z, { target: false, decoy: typeof c.id === 'string' }); }
     this.aim = v;
     if (v && v.decoy) v.target = true; // un leurre ressemble à la cible
+    // le décor : prendre le bus à un arrêt, entrer dans les toilettes ou ouvrir la porte
+    const occ = new Set(S.wc || []);
+    const wc = this.city.toilets.find((w) => Math.hypot(w.dx - this.x, w.dz - this.z) < 2.2);
+    const stop = this.city.stops.find((st) => Math.hypot(st.x - this.x, st.z - this.z) < 3.5);
+    let deco = null;
+    if (wc) deco = occ.has(wc.id) || wcNpcBusy(wc, t) ? { a: 'wcopen', id: wc.id, label: 'Ouvrir la porte', sub: 'OCCUPÉ… mais par qui ?' } : { a: 'wc', id: wc.id, label: 'Se cacher dans les toilettes', sub: 'Personne ne te voit, mais on peut ouvrir la porte' };
+    else if (stop) { const here = this.city.buses.some((b) => { const q = busPos(b, t); return q.stopX === stop.x && q.side === stop.side && q.leave > 0.3; }); deco = here ? { a: 'bus', label: 'Monter dans le bus', sub: 'Il t’emmène à l’arrêt suivant, à l’abri des regards' } : { a: 'bus', label: 'Arrêt de bus', sub: 'Attends que le bus arrive', off: true }; }
+    if (deco && !(v && v.target && !this.cop)) { this.main = deco; this.aim = null; return; }
     if (v && this.cop) this.main = { a: 'arrest', label: v.target ? 'C’est la cible ! (ne l’arrête pas)' : cd.arrest > 0 ? `Menottes indisponibles (${Math.ceil(cd.arrest)} s)` : 'Arrêter', sub: `Voyou : tu lui prends la moitié de ses points · innocent : menottes bloquées ${MODE.MISS_LOCK} s`, off: v.target || cd.arrest > 0 };
     else if (v) {
       const water = (() => { for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; for (const d of [MODE.PUSH_WATER * 0.5, MODE.PUSH_WATER]) if (isWater(this.city, v.x + Math.cos(a) * d, v.z + Math.sin(a) * d)) return true; } return false; })();
@@ -409,7 +428,7 @@ export class Play {
   }
   labels(t, chars, tq) {
     const L = [], S = this.snap;
-    if (!(this.downUntil > 0 && this.downUntil > t)) { if (this.mode === 'foot') L.push({ x: this.x, y: 4.4, z: this.z, text: this.cop ? 'Toi · police' : 'Toi', bg: this.cop ? '#3A86FF' : '#FFD23F', fg: this.cop ? '#fff' : undefined }); else if (this.car) L.push({ x: this.car.x, y: 4.2, z: this.car.z, text: 'Toi', bg: '#FFD23F' }); }
+    if (!(this.downUntil > 0 && this.downUntil > t)) { if (this.mode === 'foot') L.push({ x: this.x, y: 4.4, z: this.z, text: this.cop ? 'Toi · police' : 'Toi', bg: this.cop ? '#3A86FF' : '#FFD23F', fg: this.cop ? '#fff' : undefined }); else if (this.car) L.push({ x: this.car.x, y: 4.2, z: this.car.z, text: 'Toi', bg: '#FFD23F' }); else L.push({ x: this.x, y: 5.2, z: this.z, text: this.mode === 'bus' ? 'Toi (dans le bus)' : 'Toi (aux toilettes)', bg: '#FFD23F' }); }
     // la cible, et ses sosies : même panneau pour tout le monde
     if (tq && this.cop) { const d = Math.hypot(tq.x - this.x, tq.z - this.z); L.push({ x: tq.x, y: 8.4 + Math.sin(t * 5) * 0.3, z: tq.z, text: d < 30 ? 'CIBLE' : 'CIBLE · ' + Math.round(d) + ' m', bg: '#FF5A5F', fg: '#FFFFFF', big: true, target: true }); }
     for (const c of chars) if (c.decoy) L.push({ x: c.x, y: 8.4 + Math.sin(t * 5) * 0.3, z: c.z, text: this.cop ? 'LEURRE' : 'CIBLE', bg: this.cop ? '#3A86FF' : '#FF5A5F', fg: '#FFFFFF', big: !this.cop, target: !this.cop });

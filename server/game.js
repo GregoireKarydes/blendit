@@ -4,7 +4,7 @@
 import { CFG, MODE, actAt, ACT_NAMES } from '../shared/config.js';
 import { makeRng } from '../shared/rng.js';
 import { VoyouBot, PoliceBot } from './bots.js';
-import { FLEE, carBlocked, generateCity, npcPos, lights, intersectionAt, stepCar, randomLook, traitKey, traitText, DISTRICT_NAMES, walkBlocked, perimPos, isWater, nearestWalkable, sizeFor, canBeTarget, districtAt, adjustLook } from '../shared/city.js';
+import { FLEE, busPos, wcNpcBusy, carBlocked, generateCity, npcPos, lights, intersectionAt, stepCar, randomLook, traitKey, traitText, DISTRICT_NAMES, walkBlocked, perimPos, isWater, nearestWalkable, sizeFor, canBeTarget, districtAt, adjustLook } from '../shared/city.js';
 import { headline, eventHeadline, weatherHeadline, calmHeadline } from './news.js';
 
 const TICK = 50;
@@ -263,6 +263,7 @@ export class Game {
   down(v, by, method, x, z, arrested) {
     if (!v || v.down) return;
     if (v.mode === 'car') { const car = this.cars[v.carId]; if (car) car.driver = null; v.mode = 'foot'; v.carId = null; }
+    if (v.mode === 'bus' || v.mode === 'wc') { v.mode = 'foot'; v.bus = v.wc = null; }
     v.score = Math.floor(v.score / 2); v.stats.morts++; v.item = null; v.heat = 0;
     v.down = { until: this.t + MODE.DOWN }; this.flee(x, z);
     this.toAll({ type: 'ev', kind: arrested ? 'arrest' : 'pkill', aid: v.aid, method, x: r2(x), z: r2(z), name: v.name, text: arrested ? `${by.name} a arrêté ${v.name} !` : `${v.name} s’est fait éliminer !` });
@@ -282,10 +283,52 @@ export class Game {
     }
   }
   respawn(p) {
-    p.down = null; p.heat = 0; p.cd = {}; p.stuck = 0; this.spawn(p);
+    p.down = null; p.heat = 0; p.cd = {}; p.stuck = 0; p.mode = 'foot'; p.bus = p.wc = null; this.spawn(p);
     p.send({ type: 'respawn', x: r2(p.x), z: r2(p.z), score: p.score });
   }
 
+  // ---------- bus : on monte à un arrêt quand le bus y est, on descend au prochain ----------
+  busIn(p) {
+    if (p.mode !== 'foot' || this.t < p.stuck) return;
+    for (const st of this.city.stops) {
+      if (Math.hypot(st.x - p.x, st.z - p.z) > 4) continue;
+      const b = this.city.buses.find((b) => { const q = busPos(b, this.t); return q.stopX === st.x && q.side === st.side && Math.abs(q.z - st.line) < 4 && q.leave > 0.3; });
+      if (!b) return p.send({ type: 'ev', kind: 'feed', text: 'Pas de bus à l’arrêt : attends qu’il arrive' });
+      p.mode = 'bus'; p.bus = b.id; p.ges = null;
+      this.toAll({ type: 'ev', kind: 'sound', s: 'bus', x: r2(st.x), z: r2(st.z) });
+      return p.send({ type: 'you', mode: 'bus', bus: b.id });
+    }
+  }
+  busOut(p) {
+    if (p.mode !== 'bus') return;
+    const q = busPos(this.city.buses[p.bus], this.t);
+    if (q.stopX == null) return p.send({ type: 'ev', kind: 'feed', text: 'Attends le prochain arrêt pour descendre' });
+    const st = this.city.stops.find((s2) => s2.x === q.stopX && s2.side === q.side && Math.abs(s2.line - this.city.buses[p.bus].line) < 1);
+    p.mode = 'foot'; p.bus = null; p.x = st ? st.x + (Math.random() - 0.5) * 2 : q.x; p.z = st ? st.z : q.z;
+    p.send({ type: 'you', mode: 'foot', x: r2(p.x), z: r2(p.z) });
+  }
+  // ---------- toilettes publiques : on s'y cache, mais n'importe qui peut ouvrir la porte ----------
+  wcBusy(w) { return this.all().some((o) => o.mode === 'wc' && o.wc === w.id) || wcNpcBusy(w, this.t); }
+  wcIn(p, id) {
+    const w = this.city.toilets[id]; if (!w || p.mode !== 'foot' || this.t < p.stuck || Math.hypot(w.dx - p.x, w.dz - p.z) > 2.6) return;
+    if (this.wcBusy(w)) return p.send({ type: 'ev', kind: 'feed', text: 'C’est occupé !' });
+    p.mode = 'wc'; p.wc = w.id; p.wcUntil = this.t + 25; p.ges = null; p.x = w.dx; p.z = w.dz;
+    this.toAll({ type: 'ev', kind: 'sound', s: 'door', x: r2(w.dx), z: r2(w.dz) });
+    p.send({ type: 'you', mode: 'wc', wc: w.id, left: 25 });
+  }
+  wcOut(p, text) {
+    const w = this.city.toilets[p.wc]; p.mode = 'foot'; p.wc = null; if (w) { p.x = w.dx; p.z = w.dz; }
+    this.toAll({ type: 'ev', kind: 'sound', s: 'flush', x: r2(p.x), z: r2(p.z) });
+    p.send({ type: 'you', mode: 'foot', x: r2(p.x), z: r2(p.z) }); if (text) p.send({ type: 'ev', kind: 'feed', text });
+  }
+  wcOpen(p, id) {
+    const w = this.city.toilets[id]; if (!w || p.mode !== 'foot' || Math.hypot(w.dx - p.x, w.dz - p.z) > 2.6) return;
+    const o = this.all().find((x) => x.mode === 'wc' && x.wc === w.id);
+    if (!o) { this.toAll({ type: 'ev', kind: 'wcopen', id, who: wcNpcBusy(w, this.t) ? 'npc' : 'empty', x: r2(w.dx), z: r2(w.dz) }); return; }
+    if (p.role === 'policier' && o.role === 'voyou') { this.wcOut(o); return this.onArrest(p, { tx: o.x, tz: o.z }); } // pris la main dans le sac
+    this.toAll({ type: 'ev', kind: 'wcopen', id, who: 'player', x: r2(w.dx), z: r2(w.dz) });
+    this.wcOut(o, 'Quelqu’un a ouvert la porte !');
+  }
   // ---------- police ----------
   onArrest(c, m) {
     if (c.mode !== 'foot' || this.t < c.stuck) return;
@@ -441,6 +484,7 @@ export class Game {
   }
   onState(p, m) {
     const num = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
+    if (p.mode === 'bus' || p.mode === 'wc') return; // dans le bus ou aux toilettes : on ne bouge pas soi-même
     p.running = !!m.running;
     if (p.mode === 'car') {
       const car = this.cars[p.carId]; const s = m.car || {};
@@ -485,6 +529,11 @@ export class Game {
     if (a === 'kill' || a === 'knife' || a === 'push' || a === 'bomb') return p.role === 'voyou' ? this.onKill(p, m) : this.onArrest(p, m);
     if (a === 'arrest' && p.role === 'policier') return this.onArrest(p, m);
     if (a === 'enter') return; // on ne prend plus de voiture
+    if (a === 'bus') return this.busIn(p);
+    if (a === 'busout') return this.busOut(p);
+    if (a === 'wc') return this.wcIn(p, m.id);
+    if (a === 'wcout' && p.mode === 'wc') return this.wcOut(p);
+    if (a === 'wcopen') return this.wcOpen(p, m.id);
     if (a === 'enter' && p.mode === 'foot' && this.t >= p.stuck) {
       const car = this.cars[m.carId];
       if (!car || car.driver != null || car.sinking || car.wreck || Math.hypot(car.x - p.x, car.z - p.z) > CFG.ENTER_CAR_RANGE + 1) return;
@@ -526,6 +575,8 @@ export class Game {
       this.tickWorld();
       for (const p of this.all()) {
         if (p.down && this.t >= p.down.until) this.respawn(p);
+        if (p.mode === 'bus') { const q = busPos(this.city.buses[p.bus], this.t); p.x = q.x; p.z = q.z; p.yaw = q.yaw; }
+        if (p.mode === 'wc' && this.t >= p.wcUntil) this.wcOut(p, 'Chasse d’eau ! Tu sors des toilettes');
         if (p.heat > 0 && this.t - p.heatT > CFG.HEAT_DECAY) { p.heat--; p.heatT = this.t; }
         // (plus d'étoiles de recherche : la police observe)
       }
@@ -590,11 +641,11 @@ export class Game {
     const t = r2(this.t);
     const cars = this.cars.map((c) => [c.id, r2(c.x), r2(c.z), r2(c.yaw), r2(c.speed), c.driver != null ? 1 : 0, c.sinking ? r2(c.sinkT) : -1, 0, c.wreck ? 2 : 0]);
     const bombs = this.bombs.map((b) => (b.npc != null ? [1, b.npc, r2(b.at - this.t)] : [2, b.aid, r2(b.at - this.t)]));
-    const chars = this.alive().map((p) => [p.aid, r2(p.x), r2(p.z), r2(p.yaw || 0), p.mode === 'car' ? p.carId : -1, p.running ? 1 : 0, p.mode === 'foot' ? p.ges || 0 : 0]);
+    const chars = this.alive().map((p) => [p.aid, r2(p.x), r2(p.z), r2(p.yaw || 0), p.mode === 'car' ? p.carId : p.mode === 'bus' || p.mode === 'wc' ? 99 : -1, p.running ? 1 : 0, p.mode === 'foot' ? p.ges || 0 : 0]);
     const scores = this.all().map((p) => [p.name, p.score, p.down ? 1 : 0, p.role === 'policier' ? 1 : 0]).sort((a, b) => b[1] - a[1]);
     const crates = this.crates.filter((c) => this.t >= c.backAt).map((c) => [c.id, c.x, c.z, c.type]);
     const decoys = this.decoys.map((d) => [d.id, r2(d.x), r2(d.z), r2(d.yaw)]);
-    const base = { type: 'snap', t, left: r2(this.duration - this.t), cars, chars, dead: [...this.dead], scores, crates, decoys, bombs, smokes: this.smokes.map((k) => [k.x, k.z, r2(k.until - this.t)]), target: this.target ? [this.target.id, this.target.method] : null, nextTargetIn: this.target ? 0 : r2(Math.max(0, this.nextTargetT - this.t)), bounty: this.leader()?.name || null };
+    const base = { type: 'snap', t, left: r2(this.duration - this.t), cars, chars, dead: [...this.dead], scores, crates, decoys, bombs, wc: this.all().filter((o) => o.mode === 'wc').map((o) => o.wc), smokes: this.smokes.map((k) => [k.x, k.z, r2(k.until - this.t)]), target: this.target ? [this.target.id, this.target.method] : null, nextTargetIn: this.target ? 0 : r2(Math.max(0, this.nextTargetT - this.t)), bounty: this.leader()?.name || null };
     const humans = this.all().filter((p) => !p.bot);
     for (const p of this.players.values()) {
       const s = { ...base };
