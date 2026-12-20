@@ -28,10 +28,10 @@ ok(g.dead.has(T) && a.score > 0, 'cible tuée : ' + a.score + ' pts');
 ok(!g.target && box[2].some((m) => m.type === 'target' && m.id === null && m.by === 'Greg'), 'tout le monde apprend qui a eu la cible');
 step(MODE.NEXT_TARGET + 0.5); ok(g.target && g.target.id !== T, 'nouvelle cible commune');
 // 3. bombe ramassée sur une caisse puis collée : explosion
-const cr = g.crates.find((k) => g.t >= k.backAt); far(cr); tp(a, cr.x + 5, cr.z);
-g.message(1, { type: 'state', x: cr.x, z: cr.z, yaw: 0 }); ok(a.bomb, 'bombe ramassée sur une caisse');
+const cr = g.crates.find((k) => g.t >= k.backAt && k.type === 'bombe'); a.item = null; far(cr); tp(a, cr.x + 5, cr.z);
+g.message(1, { type: 'state', x: cr.x, z: cr.z, yaw: 0 }); ok(a.item === 'bombe', 'bombe ramassée par terre');
 q = npcPos(g.city.people[g.target.id], g.t); tp(a, q.x + 0.4, q.z); g.message(1, { type: 'act', a: 'kill' });
-ok(!a.bomb && g.bombs.length === 1, 'bombe collée sur la cible'); tp(a, q.x + 40, q.z + 40);
+ok(!a.item && g.bombs.length === 1, 'bombe collée sur la cible'); tp(a, q.x + 40, q.z + 40);
 const s1 = a.score; step(MODE.STICKY + 0.5); ok(a.score > s1, 'BOUM : la cible saute (' + (a.score - s1) + ' pts)');
 step(MODE.NEXT_TARGET + 0.5);
 // 4. tuer un autre joueur : +30, et lui revient avec la moitié de ses points
@@ -50,9 +50,9 @@ ok(c.score === MODE.ARREST_PTS && c.stuck > g.t, 'fouille d’un innocent : pas 
 step(MODE.BAVURE_STUN + MODE.DOWN);
 // 6. fumigène et changement de tenue ; la police n'a plus d'outils
 tp(a, 503, 500); a.cd = {}; a.stuck = g.t + 3; g.mark(a, 5);
-g.message(1, { type: 'tool', tool: 'smoke' });
+a.item = 'fumi'; g.message(1, { type: 'tool', tool: 'smoke' });
 ok(a.stuck === 0 && !g.marks.some((k) => k.aid === a.aid) && g.smokes.length === 1, 'fumigène : libéré et plus repéré');
-const look0 = JSON.stringify(a.look); g.message(1, { type: 'tool', tool: 'outfit' });
+const look0 = JSON.stringify(a.look); a.item = 'tenue'; g.message(1, { type: 'tool', tool: 'outfit' });
 ok(JSON.stringify(a.look) !== look0 && box[3].some((m) => m.type === 'look' && m.aid === a.aid), 'nouvelle tenue envoyée à tous');
 c.cd = {}; tp(c, 600, 600); for (const tool of ['trap', 'cam', 'decoy', 'vest', 'flair']) g.message(3, { type: 'tool', tool });
 ok(!g.traps.length && !g.cams.length && !g.decoys.length && !g.vest, 'la police n’a plus que l’observation et E');

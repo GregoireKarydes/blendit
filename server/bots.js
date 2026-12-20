@@ -117,8 +117,8 @@ export class VoyouBot {
     const p = this.p; if (p.down || p.role !== 'voyou') return;
     // repéré ou pris au piège : fumigène ou changement de tenue
     const marked = this.g.marks.some((k) => k.aid === p.aid);
-    if (t < p.stuck && !(p.cd.smoke > t) && this.lv !== 'facile' && chance(dt * 1.5)) this.g.message(p.id, { type: 'tool', tool: 'smoke' });
-    else if (marked && !(p.cd.outfit > t) && t >= p.stuck && chance(dt * 0.8)) this.g.message(p.id, { type: 'tool', tool: 'outfit' });
+    if (t < p.stuck && p.item === 'fumi' && chance(dt * 1.5)) this.g.message(p.id, { type: 'tool', tool: 'smoke' });
+    else if (marked && p.item === 'tenue' && t >= p.stuck && chance(dt * 0.8)) this.g.message(p.id, { type: 'tool', tool: 'outfit' });
     if (t < p.stuck) return this.sendState(false);
     if (p.hidden) { if (t > (this.hideUntil || 0)) this.act('exit'); return; }
     if (p.mode === 'car') return this.drive(dt, t);

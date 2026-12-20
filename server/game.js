@@ -41,7 +41,7 @@ export class Game {
       const role = police.includes(c.id) ? 'policier' : 'voyou';
       const p = {
         id: c.id, name: c.name, send: c.send, bot: c.bot || null, role, aid: aids.pop(), look: withCosm(adjustLook(randomLook(this.rng), this.city.ambiance, this.rng), c.cosm), x: 0, z: 0, yaw: 0,
-        mode: 'foot', carId: null, running: false, score: 0, heat: 0, heatT: 0, lastScoreT: 0, down: null, stuck: 0, bomb: false,
+        mode: 'foot', carId: null, running: false, score: 0, heat: 0, heatT: 0, lastScoreT: 0, down: null, stuck: 0, item: null, // un seul objet à la fois, ramassé par terre : bombe, fumigène ou tenue
         crimeT: {}, inter: null, cd: {}, arrested: false,
         stats: { fumi: 0, couteau: 0, pousser: 0, ecraser: 0, bombe: 0, innocents: 0, rivaux: 0, flics: 0, arrests: 0, bavures: 0, morts: 0, feu: 0, vitesse: 0, vol: 0, pieges: 0, leurres: 0 },
       };
@@ -90,7 +90,7 @@ export class Game {
     for (let k = 0; k < 200 && out.length < n; k++) {
       const bi = g.int(0, this.city.N - 3), bj = g.int(0, this.city.N - 1), q = perimPos({ x0: bi * CFG.S, z0: bj * CFG.S, dir: 1 }, g.r() * 4 * (CFG.B - 3));
       if (walkBlocked(this.city, q.x, q.z) || out.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < 25)) continue;
-      out.push({ id: out.length, x: r2(q.x), z: r2(q.z), backAt: 0 });
+      out.push({ id: out.length, x: r2(q.x), z: r2(q.z), backAt: 0, type: ['bombe', 'fumi', 'tenue'][out.length % 3] });
     }
     return out;
   }
@@ -192,7 +192,7 @@ export class Game {
     p.aim = null;
     const aimOk = m && typeof m.tx === 'number' && typeof m.tz === 'number' && Math.hypot(m.tx - p.x, m.tz - p.z) < MODE.KILL_RANGE + 1.5;
     const v = (aimOk && this.nearestVictim(p, m.tx, m.tz, 1.1)) || this.nearestVictim(p, p.x, p.z, MODE.KILL_RANGE + 1.2); if (!v) return;
-    const method = p.bomb ? 'bombe' : this.nearWater(v.x, v.z, MODE.PUSH_WATER) ? 'pousser' : 'couteau';
+    const method = p.item === 'bombe' ? 'bombe' : this.nearWater(v.x, v.z, MODE.PUSH_WATER) ? 'pousser' : 'couteau';
     if (method !== 'bombe' && !this.ready(p, method)) return p.send({ type: 'ev', kind: 'cooldown', a: method, left: r2(p.cd[method] - this.t) });
     if (method !== 'bombe') p.cd[method] = this.t + MODE.KILL[method].cd;
     if (v.kind === 'decoy') return this.decoyTrap(p, v.dc);
@@ -207,7 +207,7 @@ export class Game {
     }
     this.suspicious(p, v.x, v.z, method === 'bombe' ? 'bombe collée' : 'agression');
     if (method === 'bombe') { // bombe collée : la victime continue sa route… puis BOUM
-      p.bomb = false;
+      p.item = null;
       this.bombs.push(v.kind === 'npc' ? { npc: v.id, at: this.t + MODE.STICKY, owner: p.id } : { aid: v.o.aid, at: this.t + MODE.STICKY, owner: p.id });
       p.send({ type: 'ev', kind: 'points', pts: 0, label: `Bombe collée ! BOUM dans ${MODE.STICKY} s : éloigne-toi`, x: r2(v.x), z: r2(v.z), big: true });
       return;
@@ -250,7 +250,7 @@ export class Game {
   down(v, by, method, x, z, arrested) {
     if (!v || v.down) return;
     if (v.mode === 'car') { const car = this.cars[v.carId]; if (car) car.driver = null; v.mode = 'foot'; v.carId = null; }
-    v.score = Math.floor(v.score / 2); v.stats.morts++; v.bomb = false; v.heat = 0;
+    v.score = Math.floor(v.score / 2); v.stats.morts++; v.item = null; v.heat = 0;
     v.down = { until: this.t + MODE.DOWN }; this.flee(x, z);
     this.toAll({ type: 'ev', kind: arrested ? 'arrest' : 'pkill', aid: v.aid, method, x: r2(x), z: r2(z), name: v.name, text: arrested ? `${by.name} a arrêté ${v.name} !` : `${v.name} s’est fait éliminer !` });
     v.send({ type: 'down', in: MODE.DOWN, cam: { x: r2(x), z: r2(z), by: by ? by.name : 'une explosion', byAid: by ? by.aid : null, method: arrested ? 'arrest' : method } });
@@ -300,8 +300,8 @@ export class Game {
     if (p.mode !== 'foot') return;
     const deny = (k) => p.send({ type: 'ev', kind: 'cooldown', a: k, left: r2((p.cd[k] || 0) - this.t) });
     if (m.tool === 'smoke') { // fumigène : nuage opaque, on se libère d'un piège et on n'est plus repéré
-      if (!this.ready(p, 'smoke')) return deny('smoke');
-      p.cd.smoke = this.t + MODE.SMOKE_EVERY; p.stuck = 0; p.stats.fumi = (p.stats.fumi || 0) + 1;
+      if (p.item !== 'fumi') return p.send({ type: 'ev', kind: 'feed', text: 'Pas de fumigène : ramasse-en un par terre' });
+      p.item = null; p.stuck = 0; p.stats.fumi = (p.stats.fumi || 0) + 1;
       this.marks = this.marks.filter((k) => k.aid !== p.aid);
       this.smokes.push({ x: r2(p.x), z: r2(p.z), until: this.t + MODE.SMOKE_TIME });
       this.toAll({ type: 'ev', kind: 'smoke', x: r2(p.x), z: r2(p.z), r: MODE.SMOKE_R, time: MODE.SMOKE_TIME });
@@ -309,8 +309,9 @@ export class Game {
       return;
     }
     if (m.tool === 'outfit') { // changer de tenue : nouvelle apparence, on n'est plus repéré
-      if (!this.ready(p, 'outfit') || this.t < p.stuck) return deny('outfit');
-      p.cd.outfit = this.t + MODE.OUTFIT_EVERY; p.stuck = this.t + MODE.OUTFIT_TIME;
+      if (p.item !== 'tenue') return p.send({ type: 'ev', kind: 'feed', text: 'Pas de déguisement : ramasse-en un par terre' });
+      if (this.t < p.stuck) return;
+      p.item = null; p.stuck = this.t + MODE.OUTFIT_TIME;
       p.look = adjustLook(randomLook(this.rng), this.city.ambiance, this.rng);
       this.marks = this.marks.filter((k) => k.aid !== p.aid);
       this.toAll({ type: 'look', aid: p.aid, look: p.look, puff: [r2(p.x), r2(p.z)] });
@@ -461,7 +462,9 @@ export class Game {
       // courir juste après un meurtre : la police voit qui s'enfuit
       if (p.running && p.lastKillT != null && this.t - p.lastKillT < MODE.RUN_AFTER && p.ranAfter !== p.lastKillT) { p.ranAfter = p.lastKillT; this.mark(p, 4); this.toHunter({ type: 'ev', kind: 'alert', x: r2(x), z: r2(z), r: 4, label: 'Quelqu’un s’enfuit en courant !' }); }
       // ramasser une bombe en passant sur une caisse
-      if (!p.bomb) for (const c of this.crates) if (this.t >= c.backAt && Math.hypot(c.x - x, c.z - z) < MODE.CRATE_RANGE) { p.bomb = true; c.backAt = this.t + MODE.CRATE_RESPAWN; p.send({ type: 'ev', kind: 'pickup', text: 'Bombe ramassée ! E sur quelqu’un pour la coller' }); break; }
+      if (!p.item) for (const c of this.crates) if (this.t >= c.backAt && Math.hypot(c.x - x, c.z - z) < MODE.CRATE_RANGE) {
+        p.item = c.type; c.backAt = this.t + MODE.CRATE_RESPAWN;
+        p.send({ type: 'ev', kind: 'pickup', item: c.type, text: { bombe: 'Bombe ramassée ! Maintiens E sur quelqu’un pour la coller', fumi: 'Fumigène ramassé ! F pour disparaître dans la fumée', tenue: 'Déguisement ramassé ! F pour changer de tenue' }[c.type] }); break; }
       // piège de police
       for (const tr of this.traps) if (Math.hypot(tr.x - x, tr.z - z) < MODE.TRAP_RANGE) { this.traps.splice(this.traps.indexOf(tr), 1); this.catchIn(p, 'trap'); break; }
     }
@@ -578,7 +581,7 @@ export class Game {
     const bombs = this.bombs.map((b) => (b.npc != null ? [1, b.npc, r2(b.at - this.t)] : [2, b.aid, r2(b.at - this.t)]));
     const chars = this.alive().map((p) => [p.aid, r2(p.x), r2(p.z), r2(p.yaw || 0), p.mode === 'car' ? p.carId : -1, p.running ? 1 : 0, p.mode === 'foot' ? p.ges || 0 : 0]);
     const scores = this.all().map((p) => [p.name, p.score, p.down ? 1 : 0, p.role === 'policier' ? 1 : 0]).sort((a, b) => b[1] - a[1]);
-    const crates = this.crates.filter((c) => this.t >= c.backAt).map((c) => [c.id, c.x, c.z]);
+    const crates = this.crates.filter((c) => this.t >= c.backAt).map((c) => [c.id, c.x, c.z, c.type]);
     const decoys = this.decoys.map((d) => [d.id, r2(d.x), r2(d.z), r2(d.yaw)]);
     const base = { type: 'snap', t, left: r2(this.duration - this.t), cars, chars, dead: [...this.dead], scores, crates, decoys, bombs, smokes: this.smokes.map((k) => [k.x, k.z, r2(k.until - this.t)]), target: this.target ? [this.target.id, this.target.method] : null, nextTargetIn: this.target ? 0 : r2(Math.max(0, this.nextTargetT - this.t)), bounty: this.leader()?.name || null };
     const humans = this.all().filter((p) => !p.bot);
@@ -586,7 +589,7 @@ export class Game {
       const s = { ...base };
       if (!p.bot && humans.length > 1) s.vol = this.voiceFor(p, humans);
       const cd = {}; for (const k in p.cd) if (p.cd[k] > this.t) cd[k] = r2(p.cd[k] - this.t);
-      s.me = { score: p.score, heat: p.heat, mode: p.mode, carId: p.carId, cd, bomb: p.bomb, stuck: r2(Math.max(0, p.stuck - this.t)), down: p.down ? r2(p.down.until - this.t) : 0 };
+      s.me = { score: p.score, heat: p.heat, mode: p.mode, carId: p.carId, cd, item: p.item, bomb: p.item === 'bombe', stuck: r2(Math.max(0, p.stuck - this.t)), down: p.down ? r2(p.down.until - this.t) : 0 };
       if (p.role === 'policier') { s.traps = this.traps.map((tr) => [tr.x, tr.z]); s.marks = this.marks.map((k) => k.aid); s.cams = this.cams.map((k) => [k.id, k.x, k.z]); s.vest = this.vest ? this.vest.npc : null; }
       p.send(s);
     }

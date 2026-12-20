@@ -119,7 +119,7 @@ export const MODE = {
   // une seule touche pour tuer : couteau par défaut, poussée si la victime est au bord de l'eau, bombe collée si on en porte une
   KILL: { couteau: { pts: 10, noise: 10, cd: 5, label: 'Couteau' }, pousser: { pts: 20, noise: 12, cd: 6, label: 'Poussé à l’eau' }, ecraser: { pts: 20, noise: 18, cd: 3, label: 'Écrasé' }, bombe: { pts: 30, noise: 40, cd: 0, label: 'Bombe à retardement' } },
   KILL_RANGE: 2.4, PUSH_WATER: 6, STICKY: 6, BOMB_RADIUS: 6.5,
-  CRATES_PER_BLOCKS: 0.35, CRATE_RESPAWN: 35, CRATE_RANGE: 1.6, // caisses de bombes à ramasser en passant dessus
+  CRATES_PER_BLOCKS: 0.6, CRATE_RESPAWN: 35, CRATE_RANGE: 1.6, // caisses de bombes à ramasser en passant dessus
   NEXT_TARGET: 4, FAVORED_MULT: 2, // la méthode du moment rapporte ×2
   PLAYER_KILL: 30, POLICE_KILL: 30, // éliminer un autre Voyou ou un policier
   DOWN: 8, // secondes avant de revenir en jeu (avec la moitié de ses points)

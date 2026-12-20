@@ -17,7 +17,7 @@ const ZONE = 16; // à moins de 16 m, on sait seulement que la cible est dans la
 const METH = { couteau: 'Couteau', pousser: 'Pousser à l’eau', ecraser: 'Écraser en voiture', bombe: 'Bombe à retardement' };
 // outils : touche, nom, recharge (clé côté serveur)
 const TOOLS = {
-  voyou: [{ code: 'KeyF', key: 'F', tool: 'smoke', label: 'Fumigène' }, { code: 'KeyG', key: 'G', tool: 'outfit', label: 'Changer de tenue' }],
+  voyou: [], // plus d'outils permanents : on ramasse des objets par terre (F les utilise)
   policier: [],
 };
 const CD_LABEL = { couteau: 'Couteau', pousser: 'Pousser', ecraser: 'Écraser', arrest: 'Arrestation', smoke: 'Fumigène', outfit: 'Tenue', trap: 'Piège', cam: 'Caméra', decoy: 'Leurre', vest: 'Gilet', flair: 'Flair' };
@@ -139,7 +139,7 @@ export class Play {
       case 'frisk': A.play('bad', m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: ['HÉ ! LÂCHEZ-MOI !', 'J’AI RIEN FAIT !', 'MAIS ÇA VA PAS ?!'][Math.floor(Math.random() * 3)], until: this.t + 2, t0: this.t, bg: '#FFF6E6', big: true, comic: true }); break;
       case 'smash': { const p = w.breakBarrier(m.b, this.t); if (p) { A.play('splat', p.x, p.z, 0.8); this.pops.push({ x: p.x, z: p.z, text: 'CRAC !', until: this.t + 1.4, t0: this.t, bg: '#FFD600', big: true, comic: true }); } break; }
       case 'smoke': A.play('whoosh', m.x, m.z); this.pops.push({ x: m.x, z: m.z, text: 'PSCHHHH !', until: this.t + 1.6, t0: this.t, bg: '#E4E1EA', big: true, comic: true }); break;
-      case 'pickup': A.play('coin'); this.flash(m.text, 'info'); break;
+      case 'pickup': A.play('bigcoin'); this.flash(m.text, 'info'); this.punch = 0.5; break;
       case 'cooldown': this.flash(`${CD_LABEL[m.a] || 'Action'} : encore ${Math.ceil(m.left)} s`, 'info'); break;
       case 'cityEvent': A.play('event'); this.addFeed('En ville : ' + m.label); break;
       case 'witness': for (const id of m.ids) this.wit.push({ id, until: this.t + 3 }); w.hop(m.ids); break;
@@ -180,7 +180,7 @@ export class Play {
   helpHtml() {
     const row = (k, t) => `<div class="hk"><span class="keys">${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')}</span><span>${t}</span></div>`;
     const common = [row('Z Q S D', 'Marcher (ou les flèches)'), row('Maj', 'Courir : rapide mais suspect'), row('1 2 3', 'Gestes de passant : téléphoner, regarder autour, refaire son lacet'), row('4 5 6', 'Danser, saluer, s’asseoir'), row('H', 'Siffler ou klaxonner'), row('V', 'Micro de proximité'), row('M', 'Son'), row('Tab', 'Cette aide')];
-    const voyou = [row('E', 'MAINTENIR 1 s au contact pour tuer : couteau, pousser à l’eau si c’est à côté, bombe si tu en portes une. Sans témoin : ×1,5 et le corps n’est découvert que 6 s plus tard. E court : voler une voiture'), row('R', 'Faire le passant : lécher une vitrine, téléphoner, refaire ses lacets'), row('F', `Fumigène : nuage épais, te libère d’un piège (recharge ${MODE.SMOKE_EVERY} s)`), row('G', `Changer de tenue : la police ne te reconnaît plus (recharge ${MODE.OUTFIT_EVERY} s)`), row('Espace', 'Sauter de la voiture'), ...common];
+    const voyou = [row('E', 'MAINTENIR 1 s au contact pour tuer : couteau, pousser à l’eau si c’est à côté, bombe si tu en portes une. Sans témoin : ×1,5 et le corps n’est découvert que 6 s plus tard. E court : voler une voiture'), row('R', 'Faire le passant : lécher une vitrine, téléphoner, refaire ses lacets'), row('F', 'Utiliser l’objet ramassé par terre : fumigène (nuage épais, te libère) ou déguisement (nouvelle tenue). Les bombes se collent avec E'), row('Espace', 'Sauter de la voiture'), ...common];
     const police = [row('E', `MAINTENIR ${MODE.FRISK_HOLD} s : fouiller la personne devant toi. Voyou : arrêté. Innocent : il râle et tu perds ${MODE.FRISK_STUN} s`), row('R', 'Faire le passant'), ...common];
     const tips = this.cop
       ? ['Tu ressembles à un passant : les Voyous ne savent pas qui tu es… mais ils peuvent te tuer.', 'Toi seul sais exactement qui est la CIBLE : les Voyous n’ont que des indices. Reste près d’elle et observe qui la cherche.', 'Celui qui court, sort de la foule ou fonce vers la cible est suspect.', 'Une erreur coûte cher : bavure = −10 points et bloqué 5 s.']
@@ -199,6 +199,7 @@ export class Play {
     if (this.t < 0 || (this.downUntil > 0 && this.downUntil > this.t)) return;
     if (k === 'KeyE') this.doMain();
     const tool = TOOLS[this.role].find((x) => x.code === k); if (tool && this.mode === 'foot') this.send({ type: 'tool', tool: tool.tool });
+    if (k === 'KeyF' && this.mode === 'foot') { const it = this.snap?.me?.item; if (it === 'fumi') this.send({ type: 'tool', tool: 'smoke' }); else if (it === 'tenue') this.send({ type: 'tool', tool: 'outfit' }); }
     if (k === 'KeyH') this.send({ type: 'act', a: 'honk' });
     if (k === 'KeyR' && this.mode === 'foot') this.routine();
     const G = { Digit1: 'phone', Digit2: 'look', Digit3: 'shoe', Digit4: 'dance', Digit5: 'wave', Digit6: 'sit' }[k]; if (G && this.mode === 'foot') this.ges = this.ges === G ? null : G;
@@ -404,7 +405,7 @@ export class Play {
     }
     if (this.cop && S?.marks) { const set = new Set(S.marks); for (const c of chars) if (set.has(c.aid)) L.push({ x: c.x, y: 5.4, z: c.z, text: 'SUSPECT', bg: '#3A86FF', fg: '#fff' }); }
     if (this.aim && this.main && !this.main.off) { const k = this.holdE?.k || 0, n = Math.round(k * 5); L.push({ x: this.aim.x, y: 5.3, z: this.aim.z, text: k > 0 ? '▰'.repeat(n) + '▱'.repeat(5 - n) : 'E', bg: k > 0 ? '#2FE08C' : '#FF7A1A', fg: '#fff', big: true }); }
-    if (S?.me?.bomb && !(this.downUntil > 0 && this.downUntil > t)) L.push({ x: this.x, y: 5.6, z: this.z, text: 'BOMBE', bg: '#FF9F1C' });
+    if (S?.me?.item && !(this.downUntil > 0 && this.downUntil > t)) L.push({ x: this.x, y: 5.6, z: this.z, text: { bombe: '💣', fumi: '💨', tenue: '👔' }[S.me.item], bg: '#FFF6E6' });
     this.wit = this.wit.filter((w) => w.until > t);
     for (const w of this.wit) { if (this.dead.has(w.id)) continue; const q = npcPos(this.city.people[w.id], t); if (Math.hypot(q.x - this.x, q.z - this.z) < 60) L.push({ x: q.x, y: 4.6, z: q.z, text: '!', bg: '#FFD23F' }); }
     this.pops = this.pops.filter((p) => p.until > t);
@@ -449,8 +450,10 @@ export class Play {
     else set('h-goal', `<span class="g-t">BONUS ×${c.mult}</span><span>${esc(METH[c.method] || c.label)}</span>`);
     // en bas : la touche E (une seule pour agir) et les outils avec leur recharge
     const a = this.main, cd = me.cd || {};
-    const chips = this.mode === 'foot' && !down ? TOOLS[this.role].map((x) => `<span class="chip2 ${cd[x.tool] > 0 ? 'off' : ''}"><kbd>${x.key}</kbd>${esc(x.label)}${cd[x.tool] > 0 ? ' ' + Math.ceil(cd[x.tool]) + ' s' : ''}</span>`).join('') : '';
-    const stuck = this.stuckUntil > t ? `<div class="act off"><span class="key">!</span><div><b>Bloqué ${Math.ceil(this.stuckUntil - t)} s</b>${this.cop ? '' : '<div class="small">F : fumigène pour te libérer</div>'}</div></div>` : '';
+    const IT = { bombe: ['E', 'Bombe : maintiens E sur quelqu’un'], fumi: ['F', 'Fumigène'], tenue: ['F', 'Déguisement'] }[me.item];
+    const itemChip = IT && this.mode === 'foot' && !down ? `<span class="chip2 item"><kbd>${IT[0]}</kbd>${esc(IT[1])}</span>` : '';
+    const chips = itemChip + (this.mode === 'foot' && !down ? TOOLS[this.role].map((x) => `<span class="chip2 ${cd[x.tool] > 0 ? 'off' : ''}"><kbd>${x.key}</kbd>${esc(x.label)}${cd[x.tool] > 0 ? ' ' + Math.ceil(cd[x.tool]) + ' s' : ''}</span>`).join('') : '');
+    const stuck = this.stuckUntil > t ? `<div class="act off"><span class="key">!</span><div><b>Bloqué ${Math.ceil(this.stuckUntil - t)} s</b>${this.cop ? '' : (me.item === 'fumi' ? '<div class="small">F : fumigène pour te libérer</div>' : '')}</div></div>` : '';
     set('h-prompt', down ? '' : (stuck || (a ? `<div class="act ${a.off ? 'off' : ''}"><span class="key">${a.a === 'exit' ? 'E' : 'E'}</span><div><b>${esc(a.label)}</b>${a.sub ? `<div class="small">${esc(a.sub)}</div>` : ''}</div></div>` : '')) + (chips ? `<div class="chips">${chips}</div>` : ''));
     const sc = S.scores, myName = this.myName, top = sc.slice(0, 3), mineI = sc.findIndex((x) => x[0] === myName);
     const rows = top.map((x, i) => [i, x]); if (mineI > 2) rows.push([mineI, sc[mineI]]);

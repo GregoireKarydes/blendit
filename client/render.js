@@ -961,7 +961,14 @@ export class World {
       dbox(0.9, 0.5, 0.5, '#F4F1E8', g, c[1], 4.3, c[2]); dbox(0.2, 0.2, 0.3, '#FF5A5F', g, c[1] + 0.5, 4.3, c[2]);
       if (police) { const r = new THREE.Mesh(new THREE.RingGeometry(camR - 0.5, camR, 48), basic('#3DDC97', { transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(c[1], 0.5, c[2]); g.add(r); }
     }
-    for (const c of crates) { dbox(1.1, 0.9, 1.1, '#C8553D', g, c[1], 0.75, c[2]); dbox(1.15, 0.2, 1.15, '#FFD23F', g, c[1], 0.95, c[2]); }
+    // objets à ramasser, posés par terre et reconnaissables de loin
+    for (const c of crates) {
+      const [, x, z, ty] = c;
+      if (ty === 'fumi') { dmesh(new THREE.CylinderGeometry(0.38, 0.38, 1.0, 12), null, '#A9A4B5', g, x, 0.85, z); dmesh(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 8), null, '#3DDC97', g, x, 1.5, z); }
+      else if (ty === 'tenue') { dbox(1.0, 0.7, 0.9, '#9B5DE5', g, x, 0.7, z); dmesh(new THREE.TorusGeometry(0.28, 0.07, 6, 12), null, '#FFD600', g, x, 1.2, z); }
+      else { dmesh(new THREE.SphereGeometry(0.55, 14, 10), null, '#1B1530', g, x, 0.9, z); dmesh(new THREE.CylinderGeometry(0.06, 0.06, 0.45, 5), null, '#C8A27A', g, x + 0.2, 1.55, z); dmesh(new THREE.SphereGeometry(0.13, 6, 4), null, '#FF9F1C', g, x + 0.28, 1.82, z); }
+      const r = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 32), basic('#FFD600', { transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(x, 0.45, z); g.add(r);
+    }
     for (const t of traps) { const r = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.5, 6), basic('#3A86FF', { transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.set(t[0], 0.5, t[1]); g.add(r); }
   }
   // nuage de fumigène : beaucoup de boules grises qui gonflent

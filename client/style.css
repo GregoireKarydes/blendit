@@ -282,3 +282,4 @@ body:has(#hud.wasted) #view{filter:grayscale(1) contrast(1.1) brightness(.85)}
 .compass .cmp-t{display:flex;flex-direction:column;line-height:1.1}
 .compass .cmp-c{font:700 12px system-ui,sans-serif;color:var(--mut);letter-spacing:0}
 .compass.near{background:var(--orange);}.compass.near .cmp-c{color:#fff}
+.chip2.item{background:var(--orange);color:#fff}
