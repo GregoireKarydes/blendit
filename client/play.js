@@ -75,6 +75,7 @@ export class Play {
     }
     if (m.type === 'target') {
       if (m.id != null) {
+        for (const [id, S] of m.stalk || []) { const n = this.city.people[id]; if (n) n.S = { ...S, tp: this.city.people[S.tid], city: this.city }; } // faux suspects
         this.contract = { target: m.id, method: m.method, label: m.label, mult: m.mult, traits: m.traits, n: m.n };
         this.flash(this.cop ? 'Nouvelle cible à protéger : suis le panneau CIBLE' : `Nouvelle cible : ${m.traits.join(', ')}`, 'info'); A.play('event');
       } else {

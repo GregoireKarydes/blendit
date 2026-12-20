@@ -112,7 +112,15 @@ export class Game {
     if (method === 'pousser') { let ok = false; for (let k = 0; k < 30 && !ok; k++) { const q = npcPos(target, Math.max(0, this.t) + k * 4); ok = this.nearWater(q.x, q.z, MODE.PUSH_WATER - 1); } if (!ok) method = 'bombe'; }
     this.target = { id: target.id, method, since: this.t, n: (this.target?.n || 0) + 1 };
     for (const p of this.voyous()) p.contract = { target: target.id, method, until: 1e9, cid: this.target.n };
-    this.toAll({ type: 'target', id: target.id, method, label: MODE.KILL[method].label, mult: MODE.FAVORED_MULT, traits: ['hat', 'out', 'acc'].map((k) => traitText(target.look, k)), n: this.target.n });
+    // 3 ou 4 passants proches vont « filer » la cible comme des joueurs : la police doit vraiment observer
+    const tq0 = npcPos(target, Math.max(0, this.t)), stalk = [];
+    const near = this.city.people.filter((n) => n !== target && !this.dead.has(n.id) && ['loop', 'idle', 'quay'].includes(n.kind) && (() => { const q = npcPos(n, Math.max(0, this.t)); return !q.hidden && Math.hypot(q.x - tq0.x, q.z - tq0.z) < 35; })());
+    for (let k = 0; k < 4 && near.length; k++) {
+      const n = near.splice(g.int(0, near.length - 1), 1)[0], t0 = r2(this.t + g.range(2, 10));
+      const S = { tid: target.id, t0, t1: r2(t0 + g.range(35, 70)), L0: r2(g.range(2.5, 7)), P: r2(g.range(9, 16)), a: r2(g.range(4, 8)), d: r2(g.range(1.2, 3)), side: g.r() < 0.5 ? 0.45 : -0.45 };
+      n.S = { ...S, tp: target, city: this.city }; stalk.push([n.id, S]);
+    }
+    this.toAll({ type: 'target', id: target.id, method, stalk, label: MODE.KILL[method].label, mult: MODE.FAVORED_MULT, traits: ['hat', 'out', 'acc'].map((k) => traitText(target.look, k)), n: this.target.n });
   }
   targetDown(byP, method) {
     const T = this.target; this.target = null; this.nextTargetT = this.t + MODE.NEXT_TARGET;

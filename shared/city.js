@@ -330,7 +330,37 @@ function quirk(p, t) {
   const k = sum * QUIRK.RUN * QUIRK.LEN + sign * QUIRK.RUN * Math.min(u, QUIRK.LEN);
   return { k, run: u < QUIRK.LEN, back: u < QUIRK.LEN && sign < 0 };
 }
+// Faux suspects : quelques passants se mettent à suivre la cible comme le ferait un joueur
+// (à distance, avec des arrêts, des petits sprints pour rattraper). Le serveur les choisit et les envoie à tous.
+function stalkLag(S, t) {
+  const u = (t - S.t0) % S.P, a = S.a, d = S.d;
+  return S.L0 + (u < a ? 0 : u < a + d ? u - a : u < a + 2 * d ? d - (u - a - d) : 0);
+}
+function stalkPos(p, t) {
+  const S = p.S; if (!S || !S.tp || t < S.t0 || t > S.t1 + 3) return null;
+  if (p.F && p.F.some((f) => t - f.t0 > 0 && t - f.t0 < 8)) return null; // un meurtre à côté : il fuit comme tout le monde
+  const lag = stalkLag(S, t), a = npcPos(S.tp, t - lag), b = npcPos(S.tp, t - lag + 0.25);
+  let dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz);
+  if (l < 0.05) { // la cible ne bouge pas : il se poste à quelques mètres, comme s'il attendait quelqu'un
+    const r = 2.6 + S.L0 * 0.35; let ang = S.L0 * 2.1 + (S.side > 0 ? 0 : Math.PI), x, z;
+    for (let k = 0; k < 8; k++, ang += Math.PI / 4) { x = a.x + Math.cos(ang) * r; z = a.z + Math.sin(ang) * r; if (!S.city || !walkBlocked(S.city, x, z)) break; }
+    const k0 = Math.min(1, (t - S.t0) / 3, (S.t1 + 3 - t) / 3), o = npcPosQ(p, t);
+    return { ...o, x: o.x + (x - o.x) * k0, z: o.z + (z - o.z) * k0, yaw: Math.atan2(-(a.z - z), a.x - x), moving: k0 < 1, ges: k0 >= 1 ? (Math.floor((t - S.t0) / S.P) % 2 ? 'phone' : 'look') : null };
+  }
+  let nx = -dz / l * S.side, nz = dx / l * S.side;
+  if (S.city && walkBlocked(S.city, a.x + nx, a.z + nz)) { nx = 0; nz = 0; }
+  const f = { x: a.x + nx, z: a.z + nz, yaw: Math.atan2(-dz, dx) || a.yaw, moving: l > 0.05 && !(stalkLag(S, t + 0.1) > lag + 0.05), hidden: false, ges: null };
+  const u = (t - S.t0) % S.P; if (u >= S.a + S.d && u < S.a + 2 * S.d) f.run = true; // il rattrape son retard en courant
+  if (!f.moving) f.ges = (Math.floor((t - S.t0) / S.P) % 2) ? 'phone' : 'look'; // à l'arrêt, il fait semblant
+  const k = Math.min(1, (t - S.t0) / 3, (S.t1 + 3 - t) / 3); // il rejoint puis quitte la filature en douceur
+  if (k >= 1) return f;
+  const o = npcPosQ(p, t); return { ...o, x: o.x + (f.x - o.x) * k, z: o.z + (f.z - o.z) * k, moving: true, ges: null };
+}
 export function npcPos(p, t) {
+  if (p.S) { const q = stalkPos(p, t); if (q) return q; }
+  return npcPosQ(p, t);
+}
+function npcPosQ(p, t) {
   const Q = quirk(p, t);
   if (Q) { const q = npcPosF(p, t, Q.k); if (Q.run && !q.hidden) { q.moving = true; q.run = true; q.ges = null; if (Q.back) q.yaw += Math.PI; } return q; }
   return npcPosF(p, t);
